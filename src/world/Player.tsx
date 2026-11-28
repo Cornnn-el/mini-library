@@ -1,9 +1,11 @@
 import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useAnimations, useGLTF } from '@react-three/drei';
-import { Group, Mesh, Vector3, type AnimationAction } from 'three';
+import { Group, MathUtils, Mesh, Vector3, type AnimationAction } from 'three';
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
-  ANIM_FADE, CHAR_SCALE, ENTER_RADIUS, MODEL_URL, PLAYER_START, RUN_MULT, SPEED, TURN_RATE,
+  ANIM_FADE, CHAR_SCALE, ENTER_RADIUS, MODEL_URL, PLAYER_START, RUN_MULT, SMOOTH_ANGLE_DEG, SMOOTH_CHARACTER,
+  SPEED, TURN_RATE,
 } from '../config';
 import { useApp } from '../store/app';
 import { resolveCollisions } from './collision';
@@ -32,7 +34,16 @@ function Model() {
 
   useEffect(() => {
     console.log('Animations found:', names);
-    gltf.scene.traverse((o) => { if ((o as Mesh).isMesh) o.castShadow = true; });
+    gltf.scene.traverse((o) => {
+      const m = o as Mesh;
+      if (!m.isMesh) return;
+      m.castShadow = true;
+      // The GLB is cached by useGLTF, so smooth each geometry only once.
+      if (SMOOTH_CHARACTER && !m.userData.smoothed) {
+        m.geometry = toCreasedNormals(m.geometry, MathUtils.degToRad(SMOOTH_ANGLE_DEG));
+        m.userData.smoothed = true;
+      }
+    });
   }, [names, gltf]);
 
   useFrame(() => {

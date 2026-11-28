@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { PartialBlock } from '@blocknote/core';
+import { en } from '@blocknote/core/locales';
 import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/mantine';
 import '@blocknote/mantine/style.css';
@@ -7,10 +8,14 @@ import { SAVE_DEBOUNCE_MS } from '../config';
 import { db, type PageRow } from '../db/db';
 import { resolveFileUrl, revokeFileUrls, saveFile } from '../db/files';
 
+const HINT = 'Press / for blocks';
+const dictionary = { ...en, placeholders: { ...en.placeholders, default: HINT, emptyDocument: HINT } };
+
 /** BlockNote editor for one page. Mount with key={page.id}: initial content is read once. */
 export function Editor({ page }: { page: PageRow }) {
   const editor = useCreateBlockNote({
     initialContent: page.content.length ? (page.content as PartialBlock[]) : undefined,
+    dictionary,
     uploadFile: saveFile,
     resolveFileUrl,
   });

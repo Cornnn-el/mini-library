@@ -5,15 +5,16 @@ const SPINES = ['var(--brick)', 'var(--teal)', 'var(--ink)', 'var(--ochre)'];
 interface Props {
   pages: PageRow[];
   currentId: string | null;
+  open: boolean; // drawer state on narrow screens
   onSelect: (id: string) => void;
   onCreate: () => void;
   onRemove: (id: string) => void;
 }
 
 /** Pages shelved like book spines. */
-export function Sidebar({ pages, currentId, onSelect, onCreate, onRemove }: Props) {
+export function Sidebar({ pages, currentId, open, onSelect, onCreate, onRemove }: Props) {
   return (
-    <aside className="lib-side">
+    <aside className={'lib-side' + (open ? ' open' : '')}>
       <h2>Library</h2>
       <ul className="shelf">
         {pages.map((p, i) => (

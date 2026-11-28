@@ -14,11 +14,11 @@ export default function App() {
   useEffect(() => {
     // Prefetch the library chunk once the street has settled.
     const id = setTimeout(() => void loadLibrary(), 1500);
-    // Esc leaves the library, unless the editor is using it to close a menu.
+    // Esc leaves the library, unless the editor or the page drawer is using it to close something.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (useApp.getState().mode !== 'library') return;
-      if (document.querySelector('.bn-suggestion-menu, .mantine-Popover-dropdown, .mantine-Menu-dropdown')) return;
+      if (document.querySelector('.bn-suggestion-menu, .mantine-Popover-dropdown, .mantine-Menu-dropdown, .lib-side.open')) return;
       void useApp.getState().exitLibrary();
     };
     addEventListener('keydown', onKey);

@@ -2,6 +2,9 @@
 
 export const MODEL_URL = `${import.meta.env.BASE_URL}models/character.glb`;
 export const CHAR_SCALE = 1.4;
+// Smooth the character's shading on load. Set false to keep the GLB's own normals.
+export const SMOOTH_CHARACTER = true;
+export const SMOOTH_ANGLE_DEG = 50; // edges sharper than this stay crisp
 
 export const SPEED = 3.6;
 export const RUN_MULT = 1.8;
