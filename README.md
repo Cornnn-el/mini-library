@@ -17,7 +17,7 @@ Character model lives at `public/models/character.glb`. All tunable numbers and 
 ```
 src/world/     3D street, player, camera, collision (react-three-fiber)
 src/library/   notes UI (BlockNote), page list
-src/player/    vinyl music player (Phase 3)
+src/player/    vinyl music player: store (audio + playlist), vinyl canvas, UI
 src/db/        Dexie (IndexedDB): pages, files
 src/store/     zustand app mode
 ```
@@ -32,3 +32,12 @@ src/store/     zustand app mode
 - Notes: type `/` for blocks (headings, lists, checklist, table, code, image, audio, file). Create, rename, delete pages.
 - Insert an image, reload the page: it is still there. Content survives refresh (IndexedDB).
 - Task manager / GPU: 3D canvas stops rendering while in the library.
+
+## Phase 3: music player
+
+- Top-right in the street: sleeve + half vinyl. Hover or Tab into it to expand (seek, prev/next, volume, add songs, change cover, remove).
+- In the library it shrinks to a small bar (bottom of the page list, or bottom strip on narrow screens). Music keeps playing.
+- Tags and embedded covers are read with `music-metadata` (loaded only when you add songs). No cover? A gradient cover is generated from the title.
+- Songs, covers, volume, last track and position live in Dexie (schema v2: tables `tracks`, `player`; `pages` and `files` untouched).
+- Nothing autoplays on load. After a refresh the last track is restored paused.
+- Tunables (rpm, spin-up time, default volume, cover size): `PLAYER` in `src/config.ts`.

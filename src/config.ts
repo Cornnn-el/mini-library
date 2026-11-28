@@ -50,3 +50,14 @@ export const prefersReducedMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export const SAVE_DEBOUNCE_MS = 600;
+
+// Music player
+export const PLAYER = {
+  rpm: 33,
+  rpmReduced: 3, // reduced-motion: slow constant turn, no spin-up
+  spinTau: 0.3, // seconds; ~1s to reach full speed or stop
+  defaultVolume: 0.7,
+  saveEveryMs: 3000, // how often the playback position is saved while playing
+  coverMax: 600, // px, covers are downscaled before storing
+  fallbackPalette: ['#efe9dc', '#9ec3e8'] as [string, string],
+};

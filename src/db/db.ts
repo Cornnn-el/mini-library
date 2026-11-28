@@ -16,13 +16,38 @@ export interface FileRow {
   blob: Blob;
 }
 
+/** [base, splatter] vinyl colors taken from the cover. */
+export type Palette = [string, string];
+
+export interface TrackRow {
+  id: string;
+  title: string;
+  artist: string;
+  audio: Blob;
+  cover: Blob;
+  palette: Palette;
+  addedAt: number;
+}
+
+/** Single row (id 'state'): what the player restores after a refresh. */
+export interface PlayerStateRow {
+  id: 'state';
+  currentId: string | null;
+  volume: number;
+  position: number;
+}
+
 class MiniDB extends Dexie {
   pages!: Table<PageRow, string>;
   files!: Table<FileRow, string>;
+  tracks!: Table<TrackRow, string>;
+  player!: Table<PlayerStateRow, string>;
 
   constructor() {
     super('mini-library');
     this.version(1).stores({ pages: 'id, createdAt, updatedAt', files: 'id' });
+    // v2 only adds tables; pages and files are untouched.
+    this.version(2).stores({ tracks: 'id, addedAt', player: 'id' });
   }
 }
 

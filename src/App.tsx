@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { useApp } from './store/app';
 import { World } from './world/World';
 import { Hud } from './world/Hud';
+import { Player } from './player/Player';
 
 // BlockNote + Mantine are heavy: load them only when the library is needed.
 const loadLibrary = () => import('./library/Library');
@@ -29,6 +30,7 @@ export default function App() {
     <>
       <World />
       <Hud />
+      <Player />
       {mode === 'library' && (
         <Suspense fallback={<div className="lib-loading" />}>
           <Library />
