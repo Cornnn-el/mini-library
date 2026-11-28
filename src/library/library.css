@@ -1,0 +1,58 @@
+.lib { position: fixed; inset: 0; z-index: 10; display: grid; grid-template-columns: 260px 1fr; background: var(--paper); }
+
+/* Sidebar: pages shelved as spines */
+.lib-side { display: flex; flex-direction: column; padding: 22px 16px; background: var(--paper-deep); border-right: 1px solid var(--line); overflow: auto; }
+.lib-side h2 { margin: 0 0 16px 6px; font: 700 28px var(--font-title); }
+.shelf { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.spine { position: relative; display: flex; align-items: center; background: var(--paper); border-radius: 3px 8px 8px 3px; box-shadow: inset 9px 0 0 var(--spine), 0 1px 0 var(--line); transition: transform 0.15s, background 0.15s; }
+.spine:hover { background: var(--sheet); }
+.spine.cur { background: var(--sheet); transform: translateX(8px); box-shadow: inset 9px 0 0 var(--spine), 0 2px 6px rgba(51, 32, 58, 0.18); }
+.spine-open { flex: 1; min-width: 0; padding: 10px 6px 10px 24px; border: 0; background: none; text-align: left; font: 500 18px var(--font-title); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spine-del { width: 30px; height: 30px; margin-right: 4px; border: 0; border-radius: 50%; background: none; color: var(--ink-soft); font-size: 20px; line-height: 1; cursor: pointer; opacity: 0; }
+.spine:hover .spine-del, .spine-del:focus-visible { opacity: 1; }
+.spine-del:hover { background: var(--brick); color: var(--sheet); }
+.new-page { margin-top: 16px; padding: 9px 12px; border: 1.5px dashed var(--ink-soft); border-radius: 8px; background: none; font: 500 16px var(--font-body); cursor: pointer; }
+.new-page:hover { border-style: solid; border-color: var(--teal); color: var(--teal); }
+
+/* Main */
+.lib-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.lib-bar { display: flex; justify-content: flex-end; padding: 14px 24px 0; }
+.exit { padding: 7px 14px; border: 1.5px solid var(--ink); border-radius: 999px; background: none; font: 500 16px var(--font-body); cursor: pointer; }
+.exit span { margin-left: 8px; padding: 1px 6px; border-radius: 4px; background: var(--ink); color: var(--sheet); font-size: 13px; }
+.exit:hover { background: var(--ink); color: var(--sheet); }
+.exit:hover span { background: var(--sheet); color: var(--ink); }
+.lib-scroll { flex: 1; overflow: auto; padding: 8px 32px 96px; }
+.sheet { max-width: 780px; margin: 0 auto; padding: 36px 48px 64px 64px; min-height: 100%; background: var(--sheet); border-radius: 4px; box-shadow: 0 1px 0 var(--line), 0 10px 30px rgba(51, 32, 58, 0.12); position: relative; }
+/* notebook margin line */
+.sheet::before { content: ''; position: absolute; top: 0; bottom: 0; left: 44px; width: 1.5px; background: rgba(176, 68, 44, 0.35); }
+.page-title { width: 100%; padding: 0; margin: 0 0 14px; border: 0; background: none; outline: none; font: 700 44px/1.15 var(--font-title); color: var(--ink); }
+.page-title::placeholder { color: var(--ink-soft); opacity: 0.55; }
+.page-title:focus-visible { outline: none; }
+
+/* BlockNote theme: paper, plum ink, teal + brick accents */
+.bn-container[data-color-scheme] {
+  --bn-font-family: var(--font-body);
+  --bn-colors-editor-text: var(--ink);
+  --bn-colors-editor-background: transparent;
+  --bn-colors-menu-text: var(--ink);
+  --bn-colors-menu-background: var(--sheet);
+  --bn-colors-tooltip-text: var(--sheet);
+  --bn-colors-tooltip-background: var(--ink);
+  --bn-colors-hovered-text: var(--ink);
+  --bn-colors-hovered-background: var(--paper-deep);
+  --bn-colors-selected-text: var(--sheet);
+  --bn-colors-selected-background: var(--teal);
+  --bn-colors-border: var(--line);
+  --bn-colors-side-menu: var(--ink-soft);
+  --bn-colors-shadow: rgba(51, 32, 58, 0.2);
+  --bn-border-radius: 8px;
+}
+.bn-editor, .bn-editor .bn-block-content, .bn-editor .bn-inline-content { font-family: var(--font-body); }
+.bn-editor { padding-inline: 0; font-size: 20px; line-height: 1.6; }
+.bn-editor a { color: var(--teal); }
+.bn-editor [data-content-type='heading'] { font-family: var(--font-title); }
+.bn-block-content[data-content-type='codeBlock'] { border-radius: 8px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .spine { transition: none; }
+}

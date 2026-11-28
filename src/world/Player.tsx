@@ -1,0 +1,111 @@
+import { Suspense, useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { useAnimations, useGLTF } from '@react-three/drei';
+import { Group, Mesh, Vector3, type AnimationAction } from 'three';
+import {
+  ANIM_FADE, CHAR_SCALE, ENTER_RADIUS, MODEL_URL, PLAYER_START, RUN_MULT, SPEED, TURN_RATE,
+} from '../config';
+import { useApp } from '../store/app';
+import { resolveCollisions } from './collision';
+import { keys } from './input';
+import { DOOR, EXIT_SPAWN } from './layout';
+import { ModelBoundary } from './ModelBoundary';
+import { motion, playerPos, view } from './shared';
+
+const dir = new Vector3(); // reused every frame
+
+/**
+ * The model's combined "Idle"/"Walk" clips only move the root. The real motion lives in
+ * per-node clips (Walk_Leg_L, Idle_Head, ...), so each state is a group of clips by prefix.
+ */
+function groupClips(names: string[]) {
+  const by = (word: string) => names.filter((n) => n.toLowerCase().startsWith(word));
+  return { idle: by('idle'), walk: by('walk') };
+}
+
+function Model() {
+  const gltf = useGLTF(MODEL_URL);
+  const root = useRef<Group>(null!);
+  const { actions, names } = useAnimations(gltf.animations, root);
+  const groups = useMemo(() => groupClips(names), [names]);
+  const state = useRef<'idle' | 'walk' | null>(null);
+
+  useEffect(() => {
+    console.log('Animations found:', names);
+    gltf.scene.traverse((o) => { if ((o as Mesh).isMesh) o.castShadow = true; });
+  }, [names, gltf]);
+
+  useFrame(() => {
+    const next = motion.moving ? 'walk' : 'idle';
+    const speed = motion.running ? RUN_MULT : 1;
+    if (next === 'walk') groups.walk.forEach((n) => { if (actions[n]) actions[n]!.timeScale = speed; });
+    if (state.current === next) return;
+    const play = (list: string[]) => list.forEach((n) => (actions[n] as AnimationAction | null)?.reset().fadeIn(ANIM_FADE).play());
+    const stop = (list: string[]) => list.forEach((n) => (actions[n] as AnimationAction | null)?.fadeOut(ANIM_FADE));
+    if (state.current) stop(state.current === 'walk' ? groups.walk : groups.idle);
+    play(next === 'walk' ? groups.walk : groups.idle);
+    state.current = next;
+  });
+
+  return (
+    <group ref={root}>
+      <primitive object={gltf.scene} scale={CHAR_SCALE} />
+    </group>
+  );
+}
+
+export function Player() {
+  const group = useRef<Group>(null!);
+  const facing = useRef(0);
+  const nonce = useApp((s) => s.spawnNonce);
+
+  // Re-spawn in front of the library door after leaving it.
+  useEffect(() => {
+    if (nonce === 0) return;
+    group.current.position.set(EXIT_SPAWN.x, 0, EXIT_SPAWN.z);
+    facing.current = 0;
+    group.current.rotation.y = 0;
+    view.yaw = 0;
+  }, [nonce]);
+
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05); // avoid a jump after the canvas was paused
+    const app = useApp.getState();
+    const world = app.mode === 'world';
+    const p = group.current.position;
+
+    const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+    const r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+    const { yaw } = view;
+    dir.set(-Math.sin(yaw) * f + Math.cos(yaw) * r, 0, -Math.cos(yaw) * f - Math.sin(yaw) * r);
+
+    const moving = world && dir.lengthSq() > 0;
+    const running = !!(keys.ShiftLeft || keys.ShiftRight);
+    if (moving) {
+      dir.normalize();
+      p.addScaledVector(dir, SPEED * (running ? RUN_MULT : 1) * dt);
+      let d = Math.atan2(dir.x, dir.z) - facing.current; // model faces +Z
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      facing.current += d * Math.min(1, dt * TURN_RATE);
+      group.current.rotation.y = facing.current;
+    }
+    resolveCollisions(p);
+
+    motion.moving = moving;
+    motion.running = moving && running;
+    playerPos.copy(p);
+
+    const near = world && Math.hypot(p.x - DOOR.x, p.z - DOOR.z) < ENTER_RADIUS;
+    if (near !== app.nearDoor) app.setNearDoor(near);
+  });
+
+  return (
+    <group ref={group} position={[...PLAYER_START]}>
+      <ModelBoundary>
+        <Suspense fallback={null}>
+          <Model />
+        </Suspense>
+      </ModelBoundary>
+    </group>
+  );
+}

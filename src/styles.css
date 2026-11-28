@@ -1,0 +1,47 @@
+:root {
+  --paper: #f4e9d2;
+  --paper-deep: #e9d8b6;
+  --sheet: #fbf4e4;
+  --ink: #33203a;
+  --ink-soft: #6d5a70;
+  --teal: #27707b;
+  --brick: #b0442c;
+  --ochre: #c58b2e;
+  --line: #d8c59f;
+  --font-title: 'Alegreya', Georgia, serif;
+  --font-body: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; overflow: hidden; background: #e8b4a0; color: var(--ink); font-family: var(--font-body); }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+.stage { position: fixed; inset: 0; }
+.stage canvas { display: block; touch-action: none; }
+
+.prompt {
+  position: fixed; left: 50%; bottom: 8%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 20px 10px 12px; border-radius: 999px;
+  background: rgba(51, 32, 58, 0.88); color: var(--sheet); font-size: 18px;
+  pointer-events: none; z-index: 5; white-space: nowrap;
+}
+.prompt kbd {
+  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px;
+  background: var(--sheet); color: var(--ink); font: 700 16px var(--font-body);
+  box-shadow: 0 2px 0 var(--ochre);
+}
+.notice {
+  position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 5;
+  max-width: min(560px, 90vw); padding: 10px 16px; border-radius: 10px;
+  background: var(--brick); color: var(--sheet); font-size: 16px;
+}
+.controls-help { position: fixed; left: 16px; bottom: 12px; z-index: 5; font-size: 14px; color: rgba(51, 32, 58, 0.75); }
+
+.fade { position: fixed; inset: 0; z-index: 20; background: #1d1520; opacity: 0; pointer-events: none; transition: opacity 0.45s; }
+.fade.on { opacity: 1; pointer-events: auto; }
+.lib-loading { position: fixed; inset: 0; z-index: 10; background: var(--paper); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fade { transition-duration: 0.1s; }
+}

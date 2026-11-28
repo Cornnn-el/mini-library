@@ -1,0 +1,49 @@
+// All tunable numbers and colors live here.
+
+export const MODEL_URL = `${import.meta.env.BASE_URL}models/character.glb`;
+export const CHAR_SCALE = 1.4;
+
+export const SPEED = 3.6;
+export const RUN_MULT = 1.8;
+export const PLAYER_RADIUS = 0.45;
+export const TURN_RATE = 12;
+export const ANIM_FADE = 0.2;
+export const ENTER_RADIUS = 1.5;
+export const PLAYER_START = [0, 0, 12] as const;
+
+export const BOUNDS = { minX: -10, maxX: 10, minZ: -30, maxZ: 16 };
+
+export const CAMERA = {
+  fov: 55,
+  pitch: 0.42,
+  dist: 7,
+  minPitch: 0.1,
+  maxPitch: 1.2,
+  minDist: 3,
+  maxDist: 14,
+  lookHeight: 1.1,
+  orbitSpeed: 0.005,
+  pitchSpeed: 0.004,
+  zoomSpeed: 0.01,
+};
+
+export const SKY = ['#7b95d6', '#d69ab8', '#ffc08f'] as const; // top, middle, horizon
+export const FOG = { color: 0xf0b9a0, near: 22, far: 70 };
+export const LIGHT = {
+  hemiSky: 0xffd9c0,
+  hemiGround: 0x6a5a7a,
+  hemi: 1.0,
+  sun: 0xffc8a0,
+  sunIntensity: 2.2,
+  sunPos: [-14, 20, 10] as const,
+  shadowMap: 2048,
+  lamp: 0xffc070,
+  lampIntensity: 18,
+};
+
+export const FADE_MS = 500;
+export const FADE_MS_REDUCED = 120;
+export const prefersReducedMotion = () =>
+  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export const SAVE_DEBOUNCE_MS = 600;

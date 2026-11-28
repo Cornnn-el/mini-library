@@ -1,0 +1,45 @@
+import { useCallback, useEffect, useRef } from 'react';
+import type { PartialBlock } from '@blocknote/core';
+import { useCreateBlockNote } from '@blocknote/react';
+import { BlockNoteView } from '@blocknote/mantine';
+import '@blocknote/mantine/style.css';
+import { SAVE_DEBOUNCE_MS } from '../config';
+import { db, type PageRow } from '../db/db';
+import { resolveFileUrl, revokeFileUrls, saveFile } from '../db/files';
+
+/** BlockNote editor for one page. Mount with key={page.id}: initial content is read once. */
+export function Editor({ page }: { page: PageRow }) {
+  const editor = useCreateBlockNote({
+    initialContent: page.content.length ? (page.content as PartialBlock[]) : undefined,
+    uploadFile: saveFile,
+    resolveFileUrl,
+  });
+
+  const timer = useRef<number>(undefined);
+  const latest = useRef<unknown[] | null>(null); // doc snapshot waiting to be written
+
+  const flush = useCallback(() => {
+    clearTimeout(timer.current);
+    if (!latest.current) return;
+    const content = latest.current;
+    latest.current = null;
+    void db.pages.update(page.id, { content, updatedAt: Date.now() });
+  }, [page.id]);
+
+  const onChange = useCallback(() => {
+    latest.current = editor.document;
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(flush, SAVE_DEBOUNCE_MS);
+  }, [editor, flush]);
+
+  useEffect(() => {
+    addEventListener('pagehide', flush);
+    return () => {
+      removeEventListener('pagehide', flush);
+      flush();
+      revokeFileUrls();
+    };
+  }, [flush]);
+
+  return <BlockNoteView editor={editor} theme="light" onChange={onChange} />;
+}

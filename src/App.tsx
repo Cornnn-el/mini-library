@@ -1,0 +1,40 @@
+import { lazy, Suspense, useEffect } from 'react';
+import { useApp } from './store/app';
+import { World } from './world/World';
+import { Hud } from './world/Hud';
+
+// BlockNote + Mantine are heavy: load them only when the library is needed.
+const loadLibrary = () => import('./library/Library');
+const Library = lazy(loadLibrary);
+
+export default function App() {
+  const mode = useApp((s) => s.mode);
+  const fading = useApp((s) => s.fading);
+
+  useEffect(() => {
+    // Prefetch the library chunk once the street has settled.
+    const id = setTimeout(() => void loadLibrary(), 1500);
+    // Esc leaves the library, unless the editor is using it to close a menu.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (useApp.getState().mode !== 'library') return;
+      if (document.querySelector('.bn-suggestion-menu, .mantine-Popover-dropdown, .mantine-Menu-dropdown')) return;
+      void useApp.getState().exitLibrary();
+    };
+    addEventListener('keydown', onKey);
+    return () => { clearTimeout(id); removeEventListener('keydown', onKey); };
+  }, []);
+
+  return (
+    <>
+      <World />
+      <Hud />
+      {mode === 'library' && (
+        <Suspense fallback={<div className="lib-loading" />}>
+          <Library />
+        </Suspense>
+      )}
+      <div className={'fade' + (fading ? ' on' : '')} aria-hidden="true" />
+    </>
+  );
+}
