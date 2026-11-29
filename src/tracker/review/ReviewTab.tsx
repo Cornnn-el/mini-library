@@ -5,7 +5,7 @@ import { useVocab } from '../vocab/store';
 import { FreeDialog } from './FreeDialog';
 import { SettingsDialog } from './SettingsDialog';
 import { StudySession } from './StudySession';
-import { loadSettings, planToday, saveSettings, usageToday } from './repo';
+import { freeCards, loadSettings, planToday, saveSettings, usageToday } from './repo';
 import type { Source } from './useSession';
 import { db } from '../../db/db';
 import './review.css';
@@ -14,7 +14,8 @@ import '../shared/shared.css';
 interface Home { settings: SettingsRow; counts: { new: number; learning: number; review: number }; ids: string[]; newDone: number; reviewsDone: number; words: number; dueLater: number }
 type Panel = null | 'settings' | 'free';
 
-export default function ReviewTab({ onGoVocab }: { onGoVocab: () => void }) {
+/** `practice`: word ids to start a free-practice session on right away (from Progress > Weak words). */
+export default function ReviewTab({ onGoVocab, practice, onPracticeStarted }: { onGoVocab: () => void; practice?: string[] | null; onPracticeStarted?: () => void }) {
   const [home, setHome] = useState<Home | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [source, setSource] = useState<Source | null>(null);
@@ -29,6 +30,18 @@ export default function ReviewTab({ onGoVocab }: { onGoVocab: () => void }) {
   }, []);
 
   useEffect(() => { void refresh(); }, [refresh]);
+
+  // Start free practice on exactly these words (all card kinds, shuffled).
+  useEffect(() => {
+    if (!practice?.length) return;
+    let alive = true;
+    void freeCards(practice, ['recognition', 'production', 'article', 'cloze']).then((cards) => {
+      if (!alive) return;
+      onPracticeStarted?.();
+      if (cards.length) setSource({ kind: 'free', cards: cards.sort(() => Math.random() - 0.5) });
+    });
+    return () => { alive = false; };
+  }, [practice, onPracticeStarted]);
 
   const exit = () => { setSource(null); void refresh(); void load(); };
 

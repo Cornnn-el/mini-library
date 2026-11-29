@@ -25,6 +25,10 @@ export function SettingsDialog({ settings, onSave, onClose }: Props) {
             <input className="num" type="number" min={0} max={9999} value={s.maxReviewsPerDay} onChange={num('maxReviewsPerDay')} />
           </label>
         </div>
+        <label className="sel"><span className="lbl">Daily goal (reviews)</span>
+          <input className="num" type="number" min={1} max={1000} value={s.dailyGoal} onChange={(e) => set('dailyGoal', e.target.value === '' ? 1 : Number(e.target.value))} />
+          <span className="help">Shown as the goal line on the Progress chart.</span>
+        </label>
         <label className="sel"><span className="lbl">Desired retention: {Math.round(s.desiredRetention * 100)}%</span>
           <input type="range" min={70} max={99} value={Math.round(s.desiredRetention * 100)} onChange={(e) => set('desiredRetention', Number(e.target.value) / 100)} />
           <span className="help">How likely you want to remember a card when it comes back. Higher means shorter gaps and more reviews. 90% is a good start. It applies to cards you answer from now on.</span>

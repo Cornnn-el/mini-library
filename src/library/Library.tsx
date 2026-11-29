@@ -9,13 +9,14 @@ import './library.css';
 
 const VocabTab = lazy(() => import('../tracker/vocab/VocabTab'));
 const ReviewTab = lazy(() => import('../tracker/review/ReviewTab'));
+const ProgressTab = lazy(() => import('../tracker/progress/ProgressTab'));
 
 type Tab = 'notes' | 'vocab' | 'review' | 'progress';
 const TABS: { id: Tab; label: string; ready: boolean }[] = [
   { id: 'notes', label: 'Notes', ready: true },
   { id: 'vocab', label: 'Vocab', ready: true },
   { id: 'review', label: 'Review', ready: true },
-  { id: 'progress', label: 'Progress', ready: false },
+  { id: 'progress', label: 'Progress', ready: true },
 ];
 
 /** Full-screen 2D notes workspace shown inside the library building. */
@@ -27,6 +28,8 @@ export default function Library() {
 
   const [tab, setTab] = useState<Tab>('notes');
   const [fresh, setFresh] = useState<PageRow | null>(null);
+  // Words handed from Progress (weak words) to a free-practice session in Review.
+  const [practice, setPractice] = useState<string[] | null>(null);
 
   // Esc closes the drawer first, only then the library.
   useEscLayer(navOpen, () => setNavOpen(false));
@@ -74,7 +77,8 @@ export default function Library() {
           <button className="exit" onClick={() => void exit()}>Exit to street <span>Esc</span></button>
         </div>
         {tab === 'vocab' && <Suspense fallback={null}><VocabTab /></Suspense>}
-        {tab === 'review' && <Suspense fallback={null}><ReviewTab onGoVocab={() => setTab('vocab')} /></Suspense>}
+        {tab === 'progress' && <Suspense fallback={null}><ProgressTab onPractice={(ids) => { setPractice(ids); setTab('review'); }} /></Suspense>}
+        {tab === 'review' && <Suspense fallback={null}><ReviewTab onGoVocab={() => setTab('vocab')} practice={practice} onPracticeStarted={() => setPractice(null)} /></Suspense>}
         {tab === 'notes' && page && fresh && fresh.id === page.id && (
           <div className="lib-scroll">
             <article className="sheet">

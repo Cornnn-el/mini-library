@@ -64,3 +64,11 @@ Library top bar has tabs: **Notes** (page list + editor, as before), **Vocab**, 
 - Keys: Space or Enter shows the answer and accepts the suggested rating, 1 to 4 rate, Z undoes, Esc stops. Rating keys are ignored for 250 ms after the answer appears.
 - Typed answers: with lenient matching on, ae/oe/ue/ss are accepted for ä/ö/ü/ß and capitals are ignored. With it off, the answer must match exactly.
 - Register (optional `formal | neutral | informal`) is a plain field on the word, with a badge in the list and on review cards. CSV has an optional trailing `register` column.
+
+## Phase 4C: Progress tab
+
+- **Study day.** Streak, charts and the daily log all use the same study day as Review: a day runs from the rollover hour (default 04:00) to the next one, so a 01:30 session counts for the day before. The manual log date defaults to the current study day and cannot be in the future.
+- **Streak.** A day is active if it has at least one review (scheduled or free) or one study-log entry. Today without activity yet does not break the streak until the day is over.
+- **Charts** are hand-rolled SVG at the real container width: reviews per day (30 days, 14 on narrow screens, goal line from the daily goal in Review > Settings) and a study calendar (minutes per day = review time + logged minutes). Both have hover labels, a text summary for screen readers (`<title>`/`<desc>`) and a "Show as table" view.
+- **Weak words.** Per word: lapses summed over its cards, and the average FSRS recall chance right now. Ranked by lapses, then lowest recall; words with no lapses and recall of 80% or more are left out. "Practice these words" opens Review with a free-practice session on exactly those words (schedule untouched).
+- **Study log** entries (date, minutes, category, resource, note) are stored in the existing `studyLog` table, so no new Dexie version in 4C.
