@@ -54,3 +54,13 @@ Library top bar has tabs: **Notes** (page list + editor, as before), **Vocab**, 
 - Umlauts: buttons under each German field, or Alt+A / O / U / S (Shift for capitals).
 - CSV: UTF-8, columns `lemma,type,article,plural,meaning,level,tags,example_de,example_tr,notes`. Tags split on `;`, several examples on ` | `.
 - Tests (dev-only, vitest): `npm test`.
+
+## Phase 4B: Review tab
+
+- Scheduling uses **FSRS** (`ts-fsrs`). Each card stores stability, difficulty, reps, lapses and due time as plain optional fields on the `cards` row, so there is no new Dexie version in 4B.
+- Daily limits (Review > Settings): new cards per day, maximum reviews per day, desired retention, day rollover hour (default 04:00), lenient umlaut matching, automatic pronunciation.
+- Queue: learning cards first, then reviews due before the day ends, then new cards. Only one new card per word is introduced per day; its siblings wait until the next day. Learning cards due within 20 minutes come back in the same session.
+- Free practice picks cards by tag, level, type and card kind. It writes review rows (`mode: free`) but never changes a card's schedule.
+- Keys: Space or Enter shows the answer and accepts the suggested rating, 1 to 4 rate, Z undoes, Esc stops. Rating keys are ignored for 250 ms after the answer appears.
+- Typed answers: with lenient matching on, ae/oe/ue/ss are accepted for ä/ö/ü/ß and capitals are ignored. With it off, the answer must match exactly.
+- Register (optional `formal | neutral | informal`) is a plain field on the word, with a badge in the list and on review cards. CSV has an optional trailing `register` column.

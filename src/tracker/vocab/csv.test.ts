@@ -71,3 +71,21 @@ describe('vocabToCsv', () => {
     });
   });
 });
+
+describe('register column (optional, last)', () => {
+  const H = HEADER + ',register';
+  it('is read when present and validated', () => {
+    const { rows } = previewImport(parseCsv(H + '\nHallo,phrase,,,hi,,,,,,Informal\nGuten Tag,phrase,,,hello,,,,,,rude'), []);
+    expect(rows[0].data?.register).toBe('informal');
+    expect(rows[1].errors).toEqual(['Unknown register "rude"']);
+  });
+  it('old files without the column still import', () => {
+    expect(preview('Hallo,phrase,,,hi').rows[0].data?.register).toBeUndefined();
+  });
+  it('is exported and round-trips', () => {
+    const v: VocabRow = { id: '1', lemma: 'Hallo', type: 'phrase', meaning: 'hi', notes: '', tags: [], examples: [], suspended: false, createdAt: 1, updatedAt: 1, register: 'informal' };
+    const csv = vocabToCsv([v]);
+    expect(csv.split('\r\n')[0].endsWith(',register')).toBe(true);
+    expect(previewImport(parseCsv(csv), []).rows[0].data?.register).toBe('informal');
+  });
+});

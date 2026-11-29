@@ -13,8 +13,10 @@ describe('vocabFromDraft', () => {
     expect(v.verb).toEqual({ auxiliary: 'sein', separable: false, irregular: true, praesens: { du: 'gehst' }, partizip2: 'gegangen' });
   });
   it('capitalizes noun lemmas, trims, lowercases and dedupes tags, drops empty examples', () => {
-    const d = { ...emptyDraft(), type: 'noun' as const, lemma: ' tisch ', meaning: ' table ', tags: [' Home', 'home', 'Food', ''], article: 'der' as const,
-      examples: [{ de: ' Der Tisch. ', tr: '' }, { de: '  ', tr: 'x' }] };
+    const d = {
+      ...emptyDraft(), type: 'noun' as const, lemma: ' tisch ', meaning: ' table ', tags: [' Home', 'home', 'Food', ''], article: 'der' as const,
+      examples: [{ de: ' Der Tisch. ', tr: '' }, { de: '  ', tr: 'x' }]
+    };
     const v = vocabFromDraft(d, undefined, 5, 'id1');
     expect(v).toMatchObject({ id: 'id1', lemma: 'Tisch', meaning: 'table', tags: ['home', 'food'], article: 'der', createdAt: 5, updatedAt: 5 });
     expect(v.examples).toEqual([{ de: 'Der Tisch.' }]);
@@ -63,5 +65,21 @@ describe('vocabFromImport', () => {
     const v = vocabFromImport(data, prev, 9);
     expect(v).toMatchObject({ id: 'old', createdAt: 1, updatedAt: 9, suspended: true, audioFileId: 'a', meaning: 'table', lemma: 'Tisch' });
     expect(v.plural).toBeUndefined();
+  });
+});
+
+describe('register', () => {
+  const base = { id: '1', lemma: 'Guten Tag', type: 'phrase' as const, meaning: 'hello', notes: '', tags: [], examples: [], suspended: false, createdAt: 1, updatedAt: 1 };
+  it('is optional: a draft without register stores none', () => {
+    expect(vocabFromDraft({ ...emptyDraft(), lemma: 'Hallo', meaning: 'hi' }).register).toBeUndefined();
+  });
+  it('round-trips through the draft', () => {
+    const d = draftFromVocab({ ...base, register: 'formal' });
+    expect(d.register).toBe('formal');
+    expect(vocabFromDraft(d, { ...base, register: 'formal' }).register).toBe('formal');
+  });
+  it('clearing it removes the field', () => {
+    const d = { ...draftFromVocab({ ...base, register: 'formal' }), register: '' as const };
+    expect('register' in vocabFromDraft(d, base)).toBe(false);
   });
 });

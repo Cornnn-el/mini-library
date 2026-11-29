@@ -8,12 +8,13 @@ import { useLibrary } from './useLibrary';
 import './library.css';
 
 const VocabTab = lazy(() => import('../tracker/vocab/VocabTab'));
+const ReviewTab = lazy(() => import('../tracker/review/ReviewTab'));
 
 type Tab = 'notes' | 'vocab' | 'review' | 'progress';
 const TABS: { id: Tab; label: string; ready: boolean }[] = [
   { id: 'notes', label: 'Notes', ready: true },
   { id: 'vocab', label: 'Vocab', ready: true },
-  { id: 'review', label: 'Review', ready: false },
+  { id: 'review', label: 'Review', ready: true },
   { id: 'progress', label: 'Progress', ready: false },
 ];
 
@@ -73,6 +74,7 @@ export default function Library() {
           <button className="exit" onClick={() => void exit()}>Exit to street <span>Esc</span></button>
         </div>
         {tab === 'vocab' && <Suspense fallback={null}><VocabTab /></Suspense>}
+        {tab === 'review' && <Suspense fallback={null}><ReviewTab onGoVocab={() => setTab('vocab')} /></Suspense>}
         {tab === 'notes' && page && fresh && fresh.id === page.id && (
           <div className="lib-scroll">
             <article className="sheet">

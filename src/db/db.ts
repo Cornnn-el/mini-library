@@ -40,6 +40,8 @@ export interface PlayerStateRow {
 export type VocabType = 'noun' | 'verb' | 'adjective' | 'adverb' | 'preposition' | 'pronoun' | 'conjunction' | 'phrase' | 'other';
 export type Level = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 export type Article = 'der' | 'die' | 'das';
+/** How formal a word or phrase sounds (Sie vs du, "Guten Tag" vs "Hallo"). */
+export type Register = 'formal' | 'neutral' | 'informal';
 export type CaseName = 'Akkusativ' | 'Dativ' | 'Genitiv' | 'Wechsel';
 
 export interface VerbInfo {
@@ -64,6 +66,7 @@ export interface VocabRow {
   notes: string;
   tags: string[];
   level?: Level;
+  register?: Register;
   article?: Article;
   plural?: string;
   verb?: VerbInfo;
@@ -80,7 +83,7 @@ export interface VocabRow {
 export type CardKind = 'recognition' | 'production' | 'article' | 'cloze';
 export type CardState = 'new' | 'learning' | 'review' | 'relearning';
 
-/** Scheduling fields (stability, difficulty, ...) are added in 4B. */
+/** FSRS scheduling fields are optional: a card that was never reviewed has none. */
 export interface CardRow {
   id: string;
   vocabId: string;
@@ -92,6 +95,14 @@ export interface CardRow {
   due: number;
   suspended: boolean;
   createdAt: number;
+  stability?: number;
+  difficulty?: number;
+  elapsedDays?: number;
+  scheduledDays?: number;
+  learningSteps?: number;
+  reps?: number;
+  lapses?: number;
+  lastReview?: number;
 }
 
 export interface ReviewRow {
@@ -103,6 +114,8 @@ export interface ReviewRow {
   mode: 'scheduled' | 'free';
   ms: number;
   correct?: boolean;
+  /** Card state before this answer; tells new-card and review counts apart. */
+  prevState?: CardState;
 }
 
 export interface StudyLogRow {

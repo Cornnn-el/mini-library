@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { TRACKER } from '../../config';
 import type { VocabRow } from '../../db/db';
 import { ArticleBadge } from '../shared/ArticleBadge';
+import { RegisterBadge } from '../shared/RegisterBadge';
 import { SpeakerButton } from '../shared/SpeakerButton';
 import { typeLabel } from '../shared/constants';
 import type { WordStatus } from './cards';
@@ -40,6 +41,7 @@ export function VocabList({ rows, statuses, onOpen, empty }: Props) {
                 <span className="vrow-meta">
                   <span className="pill type">{typeLabel(v.type)}</span>
                   {v.level && <span className="pill lvl">{v.level}</span>}
+                  <RegisterBadge register={v.register} />
                   {v.tags.slice(0, 2).map((t) => <span key={t} className="pill tag">{t}</span>)}
                   <span className={'pill st st-' + (statuses[v.id] ?? 'new')}>{STATUS[statuses[v.id] ?? 'new']}</span>
                 </span>

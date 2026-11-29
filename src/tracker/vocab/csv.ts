@@ -1,5 +1,5 @@
-import type { Article, Example, Level, VocabRow, VocabType } from '../../db/db';
-import { ARTICLES, LEVELS, VOCAB_TYPES } from '../shared/constants';
+import type { Article, Example, Level, Register, VocabRow, VocabType } from '../../db/db';
+import { ARTICLES, LEVELS, REGISTERS, VOCAB_TYPES } from '../shared/constants';
 import { findDuplicates } from './model';
 import { capFirst } from './parse';
 
@@ -27,11 +27,11 @@ export function parseCsv(input: string): string[][] {
   return rows;
 }
 
-export const CSV_COLUMNS = ['lemma', 'type', 'article', 'plural', 'meaning', 'level', 'tags', 'example_de', 'example_tr', 'notes'] as const;
+export const CSV_COLUMNS = ['lemma', 'type', 'article', 'plural', 'meaning', 'level', 'tags', 'example_de', 'example_tr', 'notes', 'register'] as const;
 
 export interface ImportVocab {
   lemma: string; type: VocabType; article?: Article; plural?: string; meaning: string; level?: Level;
-  tags: string[]; examples: Example[]; notes: string;
+  tags: string[]; examples: Example[]; notes: string; register?: Register;
 }
 export interface PreviewRow {
   line: number;
@@ -66,6 +66,8 @@ export function previewImport(table: string[][], existing: Pick<VocabRow, 'id' |
       else errors.push(`Unknown type "${col(r, 'type')}"`);
     } else if (artRaw) type = 'noun';
     if (artRaw && !ARTICLES.includes(artRaw as Article)) errors.push(`Unknown article "${col(r, 'article')}"`);
+    const regRaw = col(r, 'register').toLowerCase();
+    if (regRaw && !REGISTERS.some((x) => x.id === regRaw)) errors.push(`Unknown register "${col(r, 'register')}"`);
     if (!meaning) errors.push('Missing meaning');
     if (lvlRaw && !LEVELS.includes(lvlRaw as Level)) errors.push(`Unknown level "${col(r, 'level')}"`);
     if (errors.length) return { line, errors };
@@ -81,6 +83,7 @@ export function previewImport(table: string[][], existing: Pick<VocabRow, 'id' |
     if (artRaw) data.article = artRaw as Article;
     if (col(r, 'plural')) data.plural = col(r, 'plural');
     if (lvlRaw) data.level = lvlRaw as Level;
+    if (regRaw) data.register = regRaw as Register;
 
     const row: PreviewRow = { line, data, errors };
     const key = `${data.type}|${data.lemma.toLocaleLowerCase('de')}`;
@@ -102,7 +105,7 @@ export function vocabToCsv(items: VocabRow[]): string {
       v.lemma, v.type, v.article ?? '', v.plural ?? '', v.meaning, v.level ?? '', v.tags.join(';'),
       v.examples.map((e) => e.de).join(' | '),
       v.examples.some((e) => e.tr) ? v.examples.map((e) => e.tr ?? '').join(' | ') : '',
-      v.notes,
+      v.notes, v.register ?? '',
     ].map(cell).join(','),
   );
   return '﻿' + [CSV_COLUMNS.join(','), ...lines].join('\r\n') + '\r\n';

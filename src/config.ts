@@ -81,3 +81,12 @@ export const SETTINGS_DEFAULTS = {
   autoplayAudio: false,
   dailyGoal: 20,
 };
+
+/** Review session tunables. */
+export const REVIEW = {
+  learnAheadMin: 20,   // learning cards due within this many minutes stay in the session
+  ratingGuardMs: 250,  // ignore rating keys right after the answer appears (double-press protection)
+  maxUndo: 20,
+  maxCardMs: 600_000,  // longest time recorded for one card
+  freeSizes: [10, 20, 50, 0] as const, // 0 = all
+} as const;

@@ -1,4 +1,4 @@
-import type { Article, CaseName, Example, Level, VerbInfo, VocabRow, VocabType } from '../../db/db';
+import type { Article, CaseName, Example, Level, Register, VerbInfo, VocabRow, VocabType } from '../../db/db';
 import { capFirst, type Parsed } from './parse';
 
 /** Editable form state: plain strings everywhere so inputs stay controlled. */
@@ -9,6 +9,7 @@ export interface Draft {
   notes: string;
   tags: string[];
   level: Level | '';
+  register: Register | '';
   article: Article | '';
   plural: string;
   verb: VerbInfo;
@@ -23,7 +24,7 @@ export interface Draft {
 export const emptyVerb = (): VerbInfo => ({ auxiliary: 'haben', separable: false, irregular: false });
 
 export const emptyDraft = (): Draft => ({
-  lemma: '', type: 'other', meaning: '', notes: '', tags: [], level: '', article: '', plural: '',
+  lemma: '', type: 'other', meaning: '', notes: '', tags: [], level: '', register: '', article: '', plural: '',
   verb: emptyVerb(), adjective: { comparative: '', superlative: '' }, preposition: { cases: [] },
   examples: [], suspended: false,
 });
@@ -31,7 +32,7 @@ export const emptyDraft = (): Draft => ({
 export function draftFromVocab(v: VocabRow): Draft {
   return {
     ...emptyDraft(),
-    lemma: v.lemma, type: v.type, meaning: v.meaning, notes: v.notes, tags: [...v.tags], level: v.level ?? '',
+    lemma: v.lemma, type: v.type, meaning: v.meaning, notes: v.notes, tags: [...v.tags], level: v.level ?? '', register: v.register ?? '',
     article: v.article ?? '', plural: v.plural ?? '',
     verb: { ...emptyVerb(), ...v.verb, praesens: v.verb?.praesens ? { ...v.verb.praesens } : undefined },
     adjective: { comparative: v.adjective?.comparative ?? '', superlative: v.adjective?.superlative ?? '' },
@@ -80,6 +81,7 @@ export function vocabFromDraft(d: Draft, prev?: VocabRow, now = Date.now(), id: 
     suspended: d.suspended, createdAt: prev?.createdAt ?? now, updatedAt: now,
   };
   if (d.level) v.level = d.level;
+  if (d.register) v.register = d.register;
   if (d.type === 'noun') {
     if (d.article) v.article = d.article;
     if (t(d.plural)) v.plural = t(d.plural);
@@ -117,8 +119,8 @@ export function vocabFromImport(d: import('./csv').ImportVocab, prev?: VocabRow,
     id: prev?.id ?? id,
     lemma: d.lemma, type: d.type, meaning: d.meaning, notes: d.notes, tags: d.tags, examples: d.examples,
     suspended: prev?.suspended ?? false, createdAt: prev?.createdAt ?? now, updatedAt: now,
-    level: d.level, article: d.article, plural: d.plural,
+    level: d.level, article: d.article, plural: d.plural, register: d.register,
   };
-  for (const k of ['level', 'article', 'plural'] as const) if (v[k] === undefined) delete v[k];
+  for (const k of ['level', 'article', 'plural', 'register'] as const) if (v[k] === undefined) delete v[k];
   return v;
 }

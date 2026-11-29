@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { getFile, saveFileId } from '../../db/files';
+import { useState } from 'react';
+import { saveFileId } from '../../db/files';
+import { useFileUrl } from '../shared/useFileUrl';
 
 interface Props {
   imageId?: string; audioId?: string;
@@ -8,19 +9,8 @@ interface Props {
   onCreated: (id: string) => void;
 }
 
-function useBlobUrl(id?: string) {
-  const [url, setUrl] = useState<string>();
-  useEffect(() => {
-    let alive = true, made: string | undefined;
-    setUrl(undefined);
-    if (id) void getFile(id).then((r) => { if (alive && r) { made = URL.createObjectURL(r.blob); setUrl(made); } });
-    return () => { alive = false; if (made) URL.revokeObjectURL(made); };
-  }, [id]);
-  return url;
-}
-
 export function MediaFields({ imageId, audioId, onImage, onAudio, onCreated }: Props) {
-  const img = useBlobUrl(imageId), aud = useBlobUrl(audioId);
+  const img = useFileUrl(imageId), aud = useFileUrl(audioId);
   const [err, setErr] = useState('');
 
   const pick = async (file: File | undefined, kind: 'image' | 'audio', set: (id?: string) => void) => {

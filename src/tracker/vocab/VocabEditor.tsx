@@ -4,7 +4,7 @@ import { deleteFileIds } from '../../db/files';
 import { ConfirmDialog, Dialog } from '../shared/Dialog';
 import { GermanField } from '../shared/GermanField';
 import { SpeakerButton } from '../shared/SpeakerButton';
-import { ARTICLES, LEVELS, VOCAB_TYPES } from '../shared/constants';
+import { ARTICLES, LEVELS, REGISTERS, VOCAB_TYPES } from '../shared/constants';
 import { ExamplesEditor } from './ExamplesEditor';
 import { MediaFields } from './MediaFields';
 import { TagInput } from './TagInput';
@@ -87,6 +87,11 @@ export function VocabEditor({ word, seed, onClose }: Props) {
               </select>
             </label>
           </div>
+          <label className="sel"><span className="lbl">Register (optional)</span>
+            <select value={d.register} onChange={(e) => set({ register: e.target.value as Draft['register'] })}>
+              <option value="">Not set</option>{REGISTERS.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+            </select>
+          </label>
           {d.type === 'noun' && (
             <div className="grid2">
               <fieldset className="radios art-pick">
