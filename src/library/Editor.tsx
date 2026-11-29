@@ -38,9 +38,12 @@ export function Editor({ page }: { page: PageRow }) {
   }, [editor, flush]);
 
   useEffect(() => {
+    // 'ml:flush' is sent before a backup or restore so unsaved typing is written first.
     addEventListener('pagehide', flush);
+    addEventListener('ml:flush', flush);
     return () => {
       removeEventListener('pagehide', flush);
+      removeEventListener('ml:flush', flush);
       flush();
       revokeFileUrls();
     };

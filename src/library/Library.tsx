@@ -1,7 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { db, type PageRow } from '../db/db';
 import { useEscLayer } from '../tracker/shared/useEscLayer';
 import { useApp } from '../store/app';
+import { DataDialog } from '../backup/DataDialog';
+import { useBackupStatus } from '../backup/status';
 import { Editor } from './Editor';
 import { Sidebar } from './Sidebar';
 import { useLibrary } from './useLibrary';
@@ -30,6 +33,8 @@ export default function Library() {
   const [fresh, setFresh] = useState<PageRow | null>(null);
   // Words handed from Progress (weak words) to a free-practice session in Review.
   const [practice, setPractice] = useState<string[] | null>(null);
+  const [dataOpen, setDataOpen] = useState(false);
+  const backup = useBackupStatus();
 
   // Esc closes the drawer first, only then the library.
   useEscLayer(navOpen, () => setNavOpen(false));
@@ -74,6 +79,10 @@ export default function Library() {
               </button>
             ))}
           </div>
+          <button className="data-btn" onClick={() => { setDataOpen(true); setNavOpen(false); }} aria-haspopup="dialog"
+            title={backup.due ? `Last backup: ${backup.label}. A new backup is due.` : `Last backup: ${backup.label}`}>
+            Data{backup.due && <span className="data-dot" role="img" aria-label="Backup due" />}
+          </button>
           <button className="exit" onClick={() => void exit()}>Exit to street <span>Esc</span></button>
         </div>
         {tab === 'vocab' && <Suspense fallback={null}><VocabTab /></Suspense>}
@@ -94,6 +103,8 @@ export default function Library() {
           </div>
         )}
       </main>
+      {/* In <body>, so it sits above the mini music bar. */}
+      {dataOpen && createPortal(<DataDialog onClose={() => { setDataOpen(false); backup.refresh(); }} onBackedUp={backup.refresh} />, document.body)}
     </div>
   );
 }

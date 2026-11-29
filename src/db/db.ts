@@ -27,6 +27,8 @@ export interface TrackRow {
   cover: Blob;
   palette: Palette;
   addedAt: number;
+  /** Set when a backup was restored without music: the song's details exist but the audio file does not. */
+  audioMissing?: boolean;
 }
 
 /** Single row (id 'state'): what the player restores after a refresh. */
@@ -136,6 +138,8 @@ export interface SettingsRow {
   rolloverHour: number;
   autoplayAudio: boolean;
   dailyGoal: number;
+  /** When the last backup export finished (ms). Per device, never exported. */
+  lastBackupAt?: number;
 }
 
 class MiniDB extends Dexie {

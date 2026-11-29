@@ -10,6 +10,7 @@ const clamp = (v: unknown, min: number, max: number, fallback: number, int = tru
 /** Fill in defaults and force every value into a sane range. */
 export function normalizeSettings(raw?: Partial<SettingsRow>): SettingsRow {
   const d = SETTINGS_DEFAULTS;
+  const last = raw?.lastBackupAt;
   return {
     id: 'main',
     newPerDay: clamp(raw?.newPerDay, 0, 500, d.newPerDay),
@@ -19,5 +20,6 @@ export function normalizeSettings(raw?: Partial<SettingsRow>): SettingsRow {
     rolloverHour: clamp(raw?.rolloverHour, 0, 23, d.rolloverHour),
     autoplayAudio: typeof raw?.autoplayAudio === 'boolean' ? raw.autoplayAudio : d.autoplayAudio,
     dailyGoal: clamp(raw?.dailyGoal, 1, 1000, d.dailyGoal),
+    ...(typeof last === 'number' && Number.isFinite(last) ? { lastBackupAt: last } : {}),
   };
 }

@@ -90,3 +90,12 @@ export const REVIEW = {
   maxCardMs: 600_000,  // longest time recorded for one card
   freeSizes: [10, 20, 50, 0] as const, // 0 = all
 } as const;
+
+/** Backup / restore tunables. */
+export const BACKUP = {
+  reminderDays: 7,          // show the reminder dot when the last backup is older than this
+  readChunk: 1 << 20,       // bytes read from a stored file per step while exporting
+  flushBytes: 8 << 20,      // gather this much zip output before handing it to a Blob
+  batchRows: 500,           // rows read per step while exporting tables
+  maxZipBytes: 3_900_000_000, // fflate writes classic zip (no zip64): stay below 4 GB
+} as const;

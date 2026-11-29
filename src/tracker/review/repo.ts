@@ -9,7 +9,9 @@ export async function loadSettings(): Promise<SettingsRow> {
 }
 
 export async function saveSettings(s: SettingsRow): Promise<SettingsRow> {
-  const clean = normalizeSettings(s);
+  // lastBackupAt belongs to the backup feature: never overwrite it from this dialog.
+  const cur = await db.settings.get('main');
+  const clean = normalizeSettings({ ...s, lastBackupAt: cur?.lastBackupAt });
   await db.settings.put(clean);
   return clean;
 }

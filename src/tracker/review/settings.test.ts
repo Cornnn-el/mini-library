@@ -19,4 +19,8 @@ describe('normalizeSettings', () => {
     expect(normalizeSettings({ newPerDay: 7.6 }).newPerDay).toBe(8);
     expect(normalizeSettings({ desiredRetention: Number.NaN }).desiredRetention).toBe(SETTINGS_DEFAULTS.desiredRetention);
   });
+  it('keeps lastBackupAt (set by the backup feature) and ignores junk', () => {
+    expect(normalizeSettings({ lastBackupAt: 123 }).lastBackupAt).toBe(123);
+    expect(normalizeSettings({ lastBackupAt: Number.NaN }).lastBackupAt).toBeUndefined();
+  });
 });

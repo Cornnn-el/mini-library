@@ -4,6 +4,7 @@ import { World } from './world/World';
 import { Hud } from './world/Hud';
 import { Player } from './player/Player';
 import { hasEscLayer } from './tracker/shared/escLayers';
+import { persistOnFirstInteraction } from './backup/status';
 
 // BlockNote + Mantine are heavy: load them only when the library is needed.
 const loadLibrary = () => import('./library/Library');
@@ -12,6 +13,8 @@ const Library = lazy(loadLibrary);
 export default function App() {
   const mode = useApp((s) => s.mode);
   const fading = useApp((s) => s.fading);
+
+  useEffect(() => persistOnFirstInteraction(), []);
 
   useEffect(() => {
     // Prefetch the library chunk once the street has settled.

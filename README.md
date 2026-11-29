@@ -19,6 +19,7 @@ src/world/     3D street, player, camera, collision (react-three-fiber)
 src/library/   notes UI (BlockNote), page list
 src/player/    vinyl music player: store (audio + playlist), vinyl canvas, UI
 src/db/        Dexie (IndexedDB): pages, files
+src/backup/    export / import (zip), merge rules, backup status, the Data dialog
 src/store/     zustand app mode
 ```
 
@@ -72,3 +73,16 @@ Library top bar has tabs: **Notes** (page list + editor, as before), **Vocab**, 
 - **Charts** are hand-rolled SVG at the real container width: reviews per day (30 days, 14 on narrow screens, goal line from the daily goal in Review > Settings) and a study calendar (minutes per day = review time + logged minutes). Both have hover labels, a text summary for screen readers (`<title>`/`<desc>`) and a "Show as table" view.
 - **Weak words.** Per word: lapses summed over its cards, and the average FSRS recall chance right now. Ranked by lapses, then lowest recall; words with no lapses and recall of 80% or more are left out. "Practice these words" opens Review with a free-practice session on exactly those words (schedule untouched).
 - **Study log** entries (date, minutes, category, resource, note) are stored in the existing `studyLog` table, so no new Dexie version in 4C.
+
+## Phase 6A: Data backup (Export / Import)
+
+- **Where.** "Data" button in the library top bar (every tab). A small dot appears on it when the last backup is older than `BACKUP.reminderDays` (7, in `src/config.ts`) and there is data worth saving. Esc closes the dialog before anything else.
+- **File.** `mini-library-backup-YYYY-MM-DD.zip`: `manifest.json` (app, format version 1, Dexie version, time, counts, music flag), `data/<table>.json` for every table, and raw blobs as real files: `files/<id>`, `tracks/<id>.cover`, `tracks/<id>.audio`. Ids are URL-encoded in paths. The per-device `lastBackupAt` is never exported.
+- **Zip library: fflate** (about 8 KB, pure JS, no workers). Its streaming `Zip` / `Unzip` let the exporter read each blob in pieces and hand finished chunks to a Blob every 8 MB, so the tab never holds the whole archive in memory. It writes classic zip, so a backup is limited to about 4 GB (`BACKUP.maxZipBytes`); export without music if you ever get near it.
+- **Import** checks first (manifest, format version, JSON, referenced files) and shows a preview. Nothing is written until you confirm. **Merge** (default) adds missing records and, for the same id, keeps the newer `updatedAt` (cards: the more recently reviewed one; reviews: never rewritten; tables without `updatedAt`: keep existing; nothing is deleted). **Replace** needs typing `REPLACE`, downloads a safety backup (with music) first, then restores. All writes happen in one Dexie transaction over all tables; any error rolls everything back.
+- **Without music**, songs keep their details and cover and show "Audio missing" in the player; "Attach audio…" in the full player adds the file, or importing a full backup in Merge mode fills it in.
+- **Older formats.** `MIGRATIONS` in `src/backup/format.ts` upgrades format n to n + 1 (empty while only v1 exists). Missing tables and optional fields are tolerated.
+- **Health.** `navigator.storage.persist()` is requested on the first click or key press. The dialog shows whether storage is protected plus used / quota. `lastBackupAt` lives in the existing settings row (no new Dexie version) and is only set by a finished export.
+- **Delete all data** needs typing `DELETE` and offers a backup first.
+- After an import or delete the app reloads on your click, so every screen shows the new data.
+- `npm test` runs the unit and round-trip tests (vitest + fake-indexeddb, dev-only).

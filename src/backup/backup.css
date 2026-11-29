@@ -1,0 +1,41 @@
+.dd { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.dd-sec { padding-top: 12px; border-top: 1px solid var(--line); min-width: 0; }
+.dd-sec:first-child { border-top: 0; padding-top: 0; }
+.dd-sec h3 { margin: 0 0 4px; font: 700 19px var(--font-title); }
+.dd-line { margin: 2px 0; font-size: 16px; }
+.dd-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.dd-check { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 16px; cursor: pointer; }
+.dd-check input { width: 18px; height: 18px; accent-color: var(--teal); }
+.dd-size { margin-top: 4px; }
+.dd-file { margin-top: 8px; }
+.dd-fname { margin-left: 8px; font-size: 14px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.dd-ok { margin: 6px 0 0; color: var(--teal); font-size: 15px; }
+.dd-err { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: #f6dcd3; color: #7d2a18; font-size: 15px; overflow-wrap: anywhere; }
+.dd-warn { margin: 0; padding: 8px 10px; border-radius: 8px; background: #f6dcd3; color: #7d2a18; font-size: 16px; }
+.dd-note { margin: 6px 0 0; font-size: 14px; color: var(--ink-soft); }
+.dd-meta { margin: 0 0 6px; font-size: 14px; color: var(--ink-soft); }
+.dd-preview { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); min-width: 0; }
+.dd-modes { margin: 0 0 8px; padding: 0; border: 0; display: grid; gap: 6px; min-width: 0; }
+.dd-mode { display: flex; gap: 8px; align-items: flex-start; padding: 7px 9px; border: 1.5px solid var(--line); border-radius: 8px; font-size: 15px; cursor: pointer; }
+.dd-mode.on { border-color: var(--teal); background: var(--sheet); }
+.dd-mode input { margin-top: 3px; accent-color: var(--teal); }
+.dd-table { width: 100%; border-collapse: collapse; font-size: 14px; table-layout: fixed; }
+.dd-table th, .dd-table td { padding: 3px 4px; text-align: right; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.dd-table thead th { font-weight: 600; color: var(--ink-soft); }
+.dd-table th:first-child { text-align: left; font-weight: 600; width: 34%; }
+.dd-type { display: grid; gap: 4px; margin-top: 10px; font-size: 15px; }
+.dd-type input { padding: 7px 10px; border: 1.5px solid var(--ink); border-radius: 8px; background: var(--sheet); font: 500 16px var(--font-body); min-width: 0; letter-spacing: 0.08em; }
+.dd-done { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #dcebe3; }
+.dd-done p { margin: 0 0 8px; }
+.dd-prog { margin-top: 10px; display: grid; gap: 6px; justify-items: start; min-width: 0; }
+.dd-prog-top { display: flex; justify-content: space-between; gap: 8px; width: 100%; font-size: 14px; color: var(--ink-soft); }
+.dd-bar { width: 100%; height: 8px; border-radius: 4px; background: var(--paper-deep); overflow: hidden; }
+.dd-bar i { display: block; height: 100%; background: var(--teal); transition: width 0.15s; }
+.dd-danger { padding-bottom: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.data-btn { position: relative; margin-left: auto; padding: 7px 14px; border: 1.5px solid var(--ink); border-radius: 999px; background: none; font: 500 16px var(--font-body); cursor: pointer; white-space: nowrap; }
+.data-btn:hover { background: var(--ink); color: var(--sheet); }
+.data-btn + .exit { margin-left: 0; }
+.data-dot { position: absolute; top: -3px; right: -3px; width: 11px; height: 11px; border-radius: 50%; background: var(--brick); border: 2px solid var(--paper); }
+@media (max-width: 520px) { .data-btn { padding: 6px 10px; } }
+.attach-btn { padding: 3px 9px; border: 1.5px solid var(--brick); border-radius: 999px; background: var(--sheet); color: var(--brick); font: 600 11px var(--font-body); cursor: pointer; white-space: nowrap; }

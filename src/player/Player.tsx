@@ -41,6 +41,7 @@ function FullPlayer() {
   );
   const songs = useRef<HTMLInputElement>(null);
   const cover = useRef<HTMLInputElement>(null);
+  const attach = useRef<HTMLInputElement>(null);
   const act = usePlayer.getState;
 
   const pickSongs = () => songs.current?.click();
@@ -48,6 +49,11 @@ function FullPlayer() {
   const onCover = (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (f && track) void act().setCover(track.id, f);
+    e.target.value = '';
+  };
+  const onAttach = (e: ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (f && track) void act().attachAudio(track.id, f);
     e.target.value = '';
   };
   const toggle = () => (track ? void act().toggle() : pickSongs());
@@ -73,7 +79,7 @@ function FullPlayer() {
             <>
               <div className="t-title" title={track.title}>{track.title}</div>
               <div className="t-artist">
-                <span>{message ?? track.artist}</span>
+                <span>{message ?? (track.audioMissing ? 'Audio missing' : track.artist)}</span>
                 {count > 1 && !message && <span className="t-count">{index + 1}/{count}</span>}
               </div>
             </>
@@ -88,6 +94,9 @@ function FullPlayer() {
         {track && (
           <>
             <div className="actions">
+              {track.audioMissing && (
+                <button className="attach-btn" onClick={() => attach.current?.click()}>Attach audio…</button>
+              )}
               <button className="pbtn sm" onClick={pickSongs} aria-label="Add songs" title="Add songs"><Icon name="plus" size={15} /></button>
               <button className="pbtn sm" onClick={() => cover.current?.click()} aria-label="Change cover" title="Change cover"><Icon name="image" size={15} /></button>
               <button
@@ -126,6 +135,7 @@ function FullPlayer() {
 
       <input ref={songs} type="file" accept="audio/*" multiple hidden onChange={onSongs} />
       <input ref={cover} type="file" accept="image/*" hidden onChange={onCover} />
+      <input ref={attach} type="file" accept="audio/*" hidden onChange={onAttach} />
     </div>
   );
 }
@@ -141,7 +151,7 @@ function MiniBar() {
       </button>
       <div className="mini-text">
         <span className="t-title">{track.title}</span>
-        <span className="t-artist">{track.artist}</span>
+        <span className="t-artist">{track.audioMissing ? 'Audio missing' : track.artist}</span>
       </div>
       <button className="pbtn main" onClick={() => void toggle()} aria-label={playing ? 'Pause' : 'Play'}>
         <Icon name={playing ? 'pause' : 'play'} size={18} />

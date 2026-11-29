@@ -6,6 +6,8 @@ import { readTags } from './metadata';
 
 export interface TrackMeta {
   id: string; title: string; artist: string; palette: Palette; addedAt: number; coverUrl: string;
+  /** The song's details exist but the audio file does not (restored from a backup without music). */
+  audioMissing: boolean;
 }
 
 interface PlayerState {
@@ -29,6 +31,7 @@ interface PlayerState {
   addFiles: (files: File[]) => Promise<void>;
   remove: (id: string) => Promise<void>;
   setCover: (id: string, file: File) => Promise<void>;
+  attachAudio: (id: string, file: File) => Promise<void>;
 }
 
 // One audio element for the whole app: never recreated when the mode changes.
@@ -40,7 +43,7 @@ let lastSave = 0;
 let msgTimer: number | undefined;
 
 const toMeta = (r: TrackRow): TrackMeta => ({
-  id: r.id, title: r.title, artist: r.artist, palette: r.palette, addedAt: r.addedAt, coverUrl: URL.createObjectURL(r.cover),
+  id: r.id, title: r.title, artist: r.artist, palette: r.palette, addedAt: r.addedAt, coverUrl: URL.createObjectURL(r.cover), audioMissing: !!r.audioMissing,
 });
 
 export const usePlayer = create<PlayerState>((set, get) => {
@@ -65,7 +68,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     a.addEventListener('pause', () => { set({ playing: false }); get().persist(); });
     a.addEventListener('ended', () => {
       // Chrome pauses before 'ended', so a normal step would think we were stopped.
-      if (get().tracks.length > 1) void step(1, true);
+      if (get().tracks.length > 1) void step(1, true, true);
       else { a.currentTime = 0; set({ time: 0 }); }
     });
     a.addEventListener('error', () => { if (a.getAttribute('src')) flash('This file could not be played.'); });
@@ -86,6 +89,13 @@ export const usePlayer = create<PlayerState>((set, get) => {
     const row = await db.tracks.get(id);
     if (!row || token !== loadToken) return;
     const a = getAudio();
+    if (row.audioMissing) {
+      // Nothing to play: show the song, stay silent, let the person attach the file.
+      clearAudio();
+      set({ currentId: id, time: 0, duration: 0, playing: false });
+      get().persist();
+      return;
+    }
     const url = URL.createObjectURL(row.audio);
     a.src = url;
     if (audioUrl) URL.revokeObjectURL(audioUrl);
@@ -94,15 +104,20 @@ export const usePlayer = create<PlayerState>((set, get) => {
     if (position > 0) a.addEventListener('loadedmetadata', () => { a.currentTime = position; set({ time: position }); }, { once: true });
     set({ currentId: id, time: position, duration: 0 });
     get().persist();
-    if (autoplay) await a.play().catch(() => {});
+    if (autoplay) await a.play().catch(() => { });
   };
 
   /** Move to the next/previous track, keeping the current play state unless `play` is given. */
-  const step = async (dir: 1 | -1, play?: boolean) => {
+  const step = async (dir: 1 | -1, play?: boolean, autoAdvance = false) => {
     const { tracks, currentId } = get();
     if (!tracks.length) return;
     const i = tracks.findIndex((t) => t.id === currentId);
-    const target = tracks[(i + dir + tracks.length) % tracks.length];
+    let target = tracks[(i + dir + tracks.length) % tracks.length];
+    // When the music moves on by itself, skip songs that have no audio. A tap on next/prev still lands on them.
+    if (autoAdvance) {
+      for (let k = 1; k <= tracks.length && target.audioMissing; k++) target = tracks[(i + dir * (k + 1) + tracks.length * (k + 1)) % tracks.length];
+      if (target.audioMissing) return;
+    }
     await load(target.id, play ?? !getAudio().paused);
   };
 
@@ -140,6 +155,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     async toggle() {
       const { currentId, tracks } = get();
       if (!currentId) { if (tracks[0]) await load(tracks[0].id, true); return; }
+      if (tracks.find((t) => t.id === currentId)?.audioMissing) { flash('This song has no audio file yet. Use "Attach audio" to add it.'); return; }
       const a = getAudio();
       if (a.paused) await a.play().catch(() => flash('Press play again to start the music.'));
       else a.pause();
@@ -194,6 +210,13 @@ export const usePlayer = create<PlayerState>((set, get) => {
       if (currentId !== id) return;
       if (left.length) await load(left[Math.min(idx, left.length - 1)].id, playing);
       else { loadToken++; clearAudio(); set({ currentId: null, time: 0, duration: 0, playing: false }); get().persist(); }
+    },
+
+    async attachAudio(id, file) {
+      if (!(file.type.startsWith('audio/') || /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac)$/i.test(file.name))) { flash('Pick an audio file (mp3, m4a, ogg, wav, flac).'); return; }
+      await db.tracks.where('id').equals(id).modify((r) => { r.audio = file; delete r.audioMissing; });
+      set((s) => ({ tracks: s.tracks.map((t) => (t.id === id ? { ...t, audioMissing: false } : t)) }));
+      if (get().currentId === id) await load(id, false);
     },
 
     async setCover(id, file) {
