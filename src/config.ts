@@ -61,3 +61,23 @@ export const PLAYER = {
   coverMax: 600, // px, covers are downscaled before storing
   fallbackPalette: ['#efe9dc', '#9ec3e8'] as [string, string],
 };
+
+// Language tracker
+export const TRACKER = {
+  rowHeight: 58, // px, fixed so the vocab list can be virtualized
+  overscan: 8,
+  csvPreviewRows: 50,
+  speechRate: 0.85, // a bit slower than normal, for a beginner
+  hintMs: 6000, // how long small hints stay on screen
+};
+
+/** Defaults for the settings row. Used by the Review tab (4B) and Progress tab (4C). */
+export const SETTINGS_DEFAULTS = {
+  newPerDay: 10,
+  maxReviewsPerDay: 100,
+  desiredRetention: 0.9,
+  lenientUmlaut: true,
+  rolloverHour: 4,
+  autoplayAudio: false,
+  dailyGoal: 20,
+};

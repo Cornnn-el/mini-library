@@ -26,3 +26,13 @@ export function revokeFileUrls() {
   urls.forEach((u) => URL.revokeObjectURL(u));
   urls.clear();
 }
+
+/** Store a Blob and return its raw id (used by vocab attachments). */
+export async function saveFileId(file: File): Promise<string> {
+  const id = crypto.randomUUID();
+  await db.files.add({ id, name: file.name, type: file.type, blob: file });
+  return id;
+}
+
+export const getFile = (id: string) => db.files.get(id);
+export const deleteFileIds = (ids: (string | undefined)[]) => db.files.bulkDelete(ids.filter((x): x is string => !!x));

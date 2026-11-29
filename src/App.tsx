@@ -3,6 +3,7 @@ import { useApp } from './store/app';
 import { World } from './world/World';
 import { Hud } from './world/Hud';
 import { Player } from './player/Player';
+import { hasEscLayer } from './tracker/shared/escLayers';
 
 // BlockNote + Mantine are heavy: load them only when the library is needed.
 const loadLibrary = () => import('./library/Library');
@@ -15,11 +16,12 @@ export default function App() {
   useEffect(() => {
     // Prefetch the library chunk once the street has settled.
     const id = setTimeout(() => void loadLibrary(), 1500);
-    // Esc leaves the library, unless the editor or the page drawer is using it to close something.
+    // Esc leaves the library, unless the editor or a dialog or drawer is using it to close something.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (useApp.getState().mode !== 'library') return;
-      if (document.querySelector('.bn-suggestion-menu, .mantine-Popover-dropdown, .mantine-Menu-dropdown, .lib-side.open')) return;
+      if (document.querySelector('.bn-suggestion-menu, .mantine-Popover-dropdown, .mantine-Menu-dropdown')) return;
+      if (hasEscLayer()) return;
       void useApp.getState().exitLibrary();
     };
     addEventListener('keydown', onKey);

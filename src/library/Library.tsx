@@ -1,9 +1,21 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { db, type PageRow } from '../db/db';
+import { useEscLayer } from '../tracker/shared/useEscLayer';
 import { useApp } from '../store/app';
 import { Editor } from './Editor';
 import { Sidebar } from './Sidebar';
 import { useLibrary } from './useLibrary';
 import './library.css';
+
+const VocabTab = lazy(() => import('../tracker/vocab/VocabTab'));
+
+type Tab = 'notes' | 'vocab' | 'review' | 'progress';
+const TABS: { id: Tab; label: string; ready: boolean }[] = [
+  { id: 'notes', label: 'Notes', ready: true },
+  { id: 'vocab', label: 'Vocab', ready: true },
+  { id: 'review', label: 'Review', ready: false },
+  { id: 'progress', label: 'Progress', ready: false },
+];
 
 /** Full-screen 2D notes workspace shown inside the library building. */
 export default function Library() {
@@ -12,33 +24,56 @@ export default function Library() {
   const page = pages.find((p) => p.id === currentId);
   const [navOpen, setNavOpen] = useState(false); // page drawer, only used on narrow screens
 
-  // Esc closes the drawer first (App skips its own Esc while the drawer is open).
+  const [tab, setTab] = useState<Tab>('notes');
+  const [fresh, setFresh] = useState<PageRow | null>(null);
+
+  // Esc closes the drawer first, only then the library.
+  useEscLayer(navOpen, () => setNavOpen(false));
+
+  // The editor reads its content once, so hand it the saved copy from the database each time
+  // it is about to mount (switching pages or coming back from another tab).
   useEffect(() => {
-    if (!navOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setNavOpen(false); };
-    addEventListener('keydown', onKey);
-    return () => removeEventListener('keydown', onKey);
-  }, [navOpen]);
+    if (tab !== 'notes' || !currentId) return;
+    let alive = true;
+    setFresh(null);
+    void db.pages.get(currentId).then((row) => { if (alive && row) setFresh(row); });
+    return () => { alive = false; };
+  }, [tab, currentId]);
+
+  const wide = tab === 'notes';
 
   return (
-    <div className="lib">
-      <Sidebar
-        pages={pages}
-        currentId={currentId}
-        open={navOpen}
-        onSelect={(id) => { select(id); setNavOpen(false); }}
-        onCreate={() => { void create(); setNavOpen(false); }}
-        onRemove={remove}
-      />
-      {navOpen && <div className="lib-scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />}
+    <div className={'lib' + (wide ? '' : ' fullwidth')}>
+      {wide && (
+        <Sidebar
+          pages={pages}
+          currentId={currentId}
+          open={navOpen}
+          onSelect={(id) => { select(id); setNavOpen(false); }}
+          onCreate={() => { void create(); setNavOpen(false); }}
+          onRemove={remove}
+        />
+      )}
+      {wide && navOpen && <div className="lib-scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />}
       <main className="lib-main">
         <div className="lib-bar">
-          <button className="nav-toggle" onClick={() => setNavOpen((v) => !v)} aria-expanded={navOpen}>
-            Pages
-          </button>
+          {wide && (
+            <button className="nav-toggle" onClick={() => setNavOpen((v) => !v)} aria-expanded={navOpen}>
+              Pages
+            </button>
+          )}
+          <div className="tabs" role="tablist" aria-label="Library sections">
+            {TABS.map((t) => (
+              <button key={t.id} role="tab" aria-selected={tab === t.id} disabled={!t.ready} title={t.ready ? undefined : 'Coming soon'}
+                className={'tab' + (tab === t.id ? ' on' : '')} onClick={() => { setTab(t.id); setNavOpen(false); }}>
+                {t.label}
+              </button>
+            ))}
+          </div>
           <button className="exit" onClick={() => void exit()}>Exit to street <span>Esc</span></button>
         </div>
-        {page && (
+        {tab === 'vocab' && <Suspense fallback={null}><VocabTab /></Suspense>}
+        {tab === 'notes' && page && fresh && fresh.id === page.id && (
           <div className="lib-scroll">
             <article className="sheet">
               <input
@@ -48,7 +83,7 @@ export default function Library() {
                 aria-label="Page title"
                 onChange={(e) => rename(page.id, e.target.value)}
               />
-              <Editor key={page.id} page={page} />
+              <Editor key={page.id} page={fresh} />
             </article>
           </div>
         )}

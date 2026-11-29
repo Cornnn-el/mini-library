@@ -41,3 +41,16 @@ src/store/     zustand app mode
 - Songs, covers, volume, last track and position live in Dexie (schema v2: tables `tracks`, `player`; `pages` and `files` untouched).
 - Nothing autoplays on load. After a refresh the last track is restored paused.
 - Tunables (rpm, spin-up time, default volume, cover size): `PLAYER` in `src/config.ts`.
+
+## Phase 4A: Vocab tab (German tracker)
+
+Library top bar has tabs: **Notes** (page list + editor, as before), **Vocab**, Review and Progress (the last two are disabled placeholders until 4B/4C).
+
+- Code: `src/tracker/vocab/` (list, quick add, editor, CSV), `src/tracker/shared/` (dialogs, umlaut field, speech, Esc layers). Pure logic (parsing, cards, search, CSV, model) has unit tests next to it.
+- Data: Dexie version 3 only adds tables (`vocab`, `cards`, `reviews`, `studyLog`, `settings`). Pages, files, tracks and player data are untouched.
+- Cards are generated as data only: recognition, production, article (nouns with an article), and one cloze per example containing `{{word}}`. Cards keep their identity (`key`) when a word is edited, so a later schedule is not reset. Cloze cards are keyed by the example's position, so re-ordering examples moves their schedule.
+- Deleting a word removes its cards and attached files; past review rows are kept.
+- Pronunciation uses the browser's German voice (SpeechSynthesis, click only). No voice installed: a hint appears. An attached audio file always wins.
+- Umlauts: buttons under each German field, or Alt+A / O / U / S (Shift for capitals).
+- CSV: UTF-8, columns `lemma,type,article,plural,meaning,level,tags,example_de,example_tr,notes`. Tags split on `;`, several examples on ` | `.
+- Tests (dev-only, vitest): `npm test`.

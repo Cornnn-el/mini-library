@@ -109,6 +109,43 @@
   color: var(--teal);
 }
 
+/* Tabs live in the top bar. Notes keeps the sidebar; the other tabs use the full width. */
+.lib.fullwidth {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tab {
+  padding: 7px 16px;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  background: none;
+  font: 600 17px var(--font-body);
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.tab:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--paper-deep);
+}
+
+.tab.on {
+  background: var(--ink);
+  color: var(--sheet);
+}
+
+.tab:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* Main column */
 .lib-main {
   display: flex;
@@ -340,5 +377,24 @@
   .spine,
   .lib-side {
     transition: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .tab {
+    padding: 6px 9px;
+    font-size: 15px;
+  }
+
+  .lib-bar {
+    gap: 6px;
+  }
+
+  .exit {
+    padding: 6px 10px;
+  }
+
+  .exit span {
+    display: none;
   }
 }

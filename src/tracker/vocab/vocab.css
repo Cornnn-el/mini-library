@@ -1,0 +1,36 @@
+/* Vocab tab: full width column; the list is the only thing that scrolls. */
+.vt { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; gap: 10px; padding: 8px clamp(12px, 3vw, 32px) 12px; width: 100%; max-width: 1100px; margin: 0 auto; }
+.vt-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; justify-content: space-between; padding: 12px 14px; border-radius: 10px; background: var(--sheet); box-shadow: 0 1px 0 var(--line); }
+.vt-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.qa { flex: 1 1 520px; min-width: 0; }
+.qa-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px 10px; align-items: start; }
+.qa-actions { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 22px; }
+.qa-notes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 22px; margin-top: 2px; }
+.qa-note { font-size: 14px; color: var(--ink-soft); }
+.qa-warn { margin: 0; font-size: 14px; color: var(--brick); font-weight: 600; }
+
+.vf { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; }
+.vf-search { flex: 1 1 220px; min-width: 0; }
+.vf .sel > span { font: 600 12px var(--font-body); color: var(--ink-soft); }
+.vf .sel select { padding: 5px 8px; font-size: 15px; width: auto; }
+.vf-count { margin-left: auto; font-size: 14px; color: var(--ink-soft); padding-bottom: 6px; }
+
+.vl { position: relative; flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; border-radius: 10px; background: var(--sheet); box-shadow: 0 1px 0 var(--line); }
+.vl-inner { position: relative; list-style: none; margin: 0; padding: 0; }
+.vrow { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 4px; border-bottom: 1px solid var(--line); }
+.vrow:hover { background: #f7ecd2; }
+.vrow-main { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 1px; height: 100%; padding: 4px 8px; border: 0; background: none; text-align: left; cursor: pointer; }
+.vrow-word { display: flex; align-items: baseline; gap: 7px; min-width: 0; font: 700 20px var(--font-title); }
+.vrow-word .lemma, .vrow-word .plural, .vrow-mean { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vrow-word .plural { font: 400 15px var(--font-body); color: var(--ink-soft); }
+.vrow-mean { font-size: 15px; color: var(--ink-soft); }
+.vrow-meta { display: flex; gap: 5px; flex: none; }
+.vl-empty { padding: 40px 20px; text-align: center; color: var(--ink-soft); }
+.vl-empty h3 { margin: 0 0 6px; font: 700 24px var(--font-title); color: var(--ink); }
+
+@media (max-width: 880px) { .vrow-meta .pill.tag, .vrow-meta .pill.type { display: none; } }
+@media (max-width: 640px) {
+  .qa-fields { grid-template-columns: minmax(0, 1fr); }
+  .qa-actions { padding-top: 0; }
+  .vrow-meta { display: none; }
+}
