@@ -1,4 +1,5 @@
 import type { CardKind, CardRow, CardState, VocabRow } from '../../db/db';
+import { packFor, type LanguagePack } from '../../languages/packs';
 
 export type WordStatus = 'new' | 'learning' | 'review' | 'suspended';
 export interface DesiredCard { key: string; kind: CardKind; clozeIndex?: number }
@@ -6,8 +7,8 @@ export interface DesiredCard { key: string; kind: CardKind; clozeIndex?: number 
 /** A cloze sentence marks the hidden word like {{gehe}}. */
 export const hasCloze = (text: string) => /\{\{[^{}]+\}\}/.test(text);
 
-/** Which cards a word should have. Cloze cards are keyed by the example's position. */
-export function desiredCards(v: VocabRow): DesiredCard[] {
+/** Which cards a word should have in this study space. Cloze cards are keyed by the example's position. */
+export function desiredCards(v: VocabRow, pack: LanguagePack = packFor(null)): DesiredCard[] {
   const out: DesiredCard[] = [
     { key: 'recognition', kind: 'recognition' },
     { key: 'production', kind: 'production' },
@@ -16,7 +17,7 @@ export function desiredCards(v: VocabRow): DesiredCard[] {
   v.examples.forEach((e, i) => {
     if (hasCloze(e.de)) out.push({ key: `cloze:${i}`, kind: 'cloze', clozeIndex: i });
   });
-  return out;
+  return out.filter((c) => pack.cardKinds.includes(c.kind));
 }
 
 /** Diff existing cards against the desired set: keeps untouched cards (and their schedule). */

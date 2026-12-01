@@ -61,7 +61,7 @@ describe('vocabFromImport', () => {
     expect(v).toMatchObject({ id: 'n1', lemma: 'Tisch', article: 'der', createdAt: 5, updatedAt: 5, suspended: false });
   });
   it('overwrite keeps id, createdAt, files and verb data but replaces csv fields', () => {
-    const prev = { id: 'old', createdAt: 1, updatedAt: 1, suspended: true, audioFileId: 'a', lemma: 'tisch', type: 'noun' as const, meaning: 'x', notes: 'keep?', tags: [], examples: [], plural: 'Tische' };
+    const prev = { id: 'old', islandId: 'i', createdAt: 1, updatedAt: 1, suspended: true, audioFileId: 'a', lemma: 'tisch', type: 'noun' as const, meaning: 'x', notes: 'keep?', tags: [], examples: [], plural: 'Tische' };
     const v = vocabFromImport(data, prev, 9);
     expect(v).toMatchObject({ id: 'old', createdAt: 1, updatedAt: 9, suspended: true, audioFileId: 'a', meaning: 'table', lemma: 'Tisch' });
     expect(v.plural).toBeUndefined();
@@ -69,7 +69,7 @@ describe('vocabFromImport', () => {
 });
 
 describe('register', () => {
-  const base = { id: '1', lemma: 'Guten Tag', type: 'phrase' as const, meaning: 'hello', notes: '', tags: [], examples: [], suspended: false, createdAt: 1, updatedAt: 1 };
+  const base = { id: '1', islandId: 'i', lemma: 'Guten Tag', type: 'phrase' as const, meaning: 'hello', notes: '', tags: [], examples: [], suspended: false, createdAt: 1, updatedAt: 1 };
   it('is optional: a draft without register stores none', () => {
     expect(vocabFromDraft({ ...emptyDraft(), lemma: 'Hallo', meaning: 'hi' }).register).toBeUndefined();
   });

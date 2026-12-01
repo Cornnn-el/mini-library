@@ -8,7 +8,7 @@ export const LOG_CATEGORIES: { id: NonNullable<StudyLogRow['category']>; label: 
 export interface LogForm { date: string; minutes: string; category: string; note: string; resource: string }
 
 /** Check the manual study-log form. `today` is the current study day, so "today" matches the Review tab. */
-export function validateLog(f: LogForm, today: string, id: string): { row?: StudyLogRow; errors: string[] } {
+export function validateLog(f: LogForm, today: string, id: string, islandId: string): { row?: StudyLogRow; errors: string[] } {
   const errors: string[] = [];
   const note = f.note.trim(), resource = f.resource.trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date)) errors.push('Pick a date.');
@@ -20,7 +20,7 @@ export function validateLog(f: LogForm, today: string, id: string): { row?: Stud
     else minutes = n;
   } else if (!note) errors.push('Enter minutes or a short note.');
   if (errors.length) return { errors };
-  const row: StudyLogRow = { id, date: f.date };
+  const row: StudyLogRow = { id, islandId, date: f.date };
   if (minutes) row.minutes = minutes;
   const cat = LOG_CATEGORIES.find((c) => c.id === f.category);
   if (cat) row.category = cat.id;

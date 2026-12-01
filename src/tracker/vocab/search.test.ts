@@ -3,6 +3,7 @@ import type { VocabRow } from '../../db/db';
 import { DEFAULT_FILTERS, filterVocab, fold, sortVocab } from './search';
 
 const mk = (o: Partial<VocabRow> & { lemma: string }): VocabRow => ({
+  islandId: 'i',
   id: o.lemma, type: 'other', meaning: '', notes: '', tags: [], examples: [], suspended: false, createdAt: 1, updatedAt: 1, ...o,
 });
 const items = [

@@ -4,7 +4,7 @@ import { applyRating, formatInterval, makeScheduler, previewIntervals } from './
 
 const NOW = new Date('2026-03-10T10:00:00Z');
 const sched = makeScheduler(0.9, false); // no fuzz: deterministic
-const fresh = (): CardRow => ({ id: 'c', vocabId: 'v', key: 'recognition', kind: 'recognition', state: 'new', due: NOW.getTime(), suspended: false, createdAt: 1 });
+const fresh = (): CardRow => ({ id: 'c', islandId: 'i', vocabId: 'v', key: 'recognition', kind: 'recognition', state: 'new', due: NOW.getTime(), suspended: false, createdAt: 1 });
 
 describe('applyRating', () => {
   it('new card + Good enters learning, due in minutes', () => {

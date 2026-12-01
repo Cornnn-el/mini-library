@@ -1,0 +1,33 @@
+.isl-btn { display: inline-flex; align-items: center; gap: 8px; max-width: 200px; min-width: 0; padding: 6px 12px 6px 8px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--sheet); color: var(--ink); font: 600 16px var(--font-body); cursor: pointer; }
+.isl-btn:hover { border-color: var(--ink); }
+.isl-btn-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.isl-sw { display: inline-flex; flex: none; width: 26px; height: 18px; border-radius: 5px; overflow: hidden; box-shadow: 0 0 0 1px rgba(51, 32, 58, 0.2); }
+.isl-sw i { flex: 1; }
+.isl-list { list-style: none; margin: 4px 0 14px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.isl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--paper); }
+.isl-row.on { border-color: var(--teal); background: var(--sheet); }
+.isl-row.arch { opacity: 0.75; }
+.isl-name { display: flex; flex-direction: column; flex: 1 1 140px; min-width: 0; }
+.isl-name b { font: 700 18px var(--font-title); overflow-wrap: anywhere; }
+.isl-name small { color: var(--ink-soft); font-size: 13px; }
+.isl-active { background: var(--teal); color: var(--sheet); }
+.isl-act { display: flex; flex-wrap: wrap; gap: 6px; }
+.isl-new { width: 100%; }
+.isl-warn { margin: 6px 0 10px; padding: 8px 12px; border-radius: 8px; background: #f7e3d6; color: #6d2a18; font-size: 15px; }
+.isl-form { display: flex; flex-direction: column; gap: 12px; padding-top: 6px; }
+.isl-kind { display: flex; gap: 18px; margin: 0; padding: 0; border: 0; }
+.isl-kind legend { padding: 0 0 4px; }
+.isl-foot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.isl-save { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.th-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.th-card { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--paper); cursor: pointer; }
+.th-card input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.th-card.on { border-color: var(--teal); box-shadow: 0 0 0 2px var(--teal) inset; }
+.th-card:focus-within { outline: 2px solid var(--teal); outline-offset: 2px; }
+.th-sw { display: flex; height: 28px; border-radius: 6px; overflow: hidden; }
+.th-sw i { flex: 1; }
+.th-name { font: 600 15px var(--font-body); }
+
+/* World mode: small switcher, top-left, under the controls help line so it never overlaps it. */
+.isl-world { position: fixed; top: 60px; left: 16px; z-index: 6; }
+.isl-world .isl-btn { background: rgba(255, 250, 240, 0.88); backdrop-filter: blur(3px); font-size: 15px; }

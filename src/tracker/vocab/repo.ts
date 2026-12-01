@@ -1,11 +1,12 @@
 import { db, type CardRow, type CardState, type VocabRow } from '../../db/db';
 import { deleteFileIds } from '../../db/files';
+import type { LanguagePack } from '../../languages/packs';
 import { deriveStatus, desiredCards, planCardSync, type WordStatus } from './cards';
 
 /** Status per word, read without keeping the cards in memory. */
-export async function loadStatuses(items: VocabRow[]): Promise<Record<string, WordStatus>> {
+export async function loadStatuses(items: VocabRow[], islandId: string): Promise<Record<string, WordStatus>> {
   const states = new Map<string, CardState[]>();
-  await db.cards.each((c) => {
+  await db.cards.where('islandId').equals(islandId).each((c) => {
     const list = states.get(c.vocabId);
     if (list) list.push(c.state); else states.set(c.vocabId, [c.state]);
   });
@@ -13,14 +14,14 @@ export async function loadStatuses(items: VocabRow[]): Promise<Record<string, Wo
 }
 
 /** Save a word and keep its cards in step, in one transaction. Existing cards keep their schedule. */
-export async function saveVocab(v: VocabRow): Promise<WordStatus> {
+export async function saveVocab(v: VocabRow, pack?: LanguagePack): Promise<WordStatus> {
   return db.transaction('rw', db.vocab, db.cards, async () => {
     await db.vocab.put(v);
     const existing = await db.cards.where('vocabId').equals(v.id).toArray();
-    const plan = planCardSync(existing, desiredCards(v));
+    const plan = planCardSync(existing, desiredCards(v, pack));
     const now = Date.now();
     const fresh: CardRow[] = plan.add.map((c) => ({
-      id: crypto.randomUUID(), vocabId: v.id, key: c.key, kind: c.kind, clozeIndex: c.clozeIndex,
+      id: crypto.randomUUID(), islandId: v.islandId, vocabId: v.id, key: c.key, kind: c.kind, clozeIndex: c.clozeIndex,
       state: 'new', due: now, suspended: v.suspended, createdAt: now,
     }));
     if (fresh.length) await db.cards.bulkAdd(fresh);

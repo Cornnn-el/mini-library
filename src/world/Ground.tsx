@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three';
+import { useWorldTheme } from './useWorldTheme';
 
 const CELLS = 16, CELL = 16; // stones per tile, px per stone
 
@@ -27,11 +28,12 @@ function makeCobbles() {
 
 export function Ground() {
   const map = useMemo(makeCobbles, []);
+  const { theme } = useWorldTheme();
   useEffect(() => () => map.dispose(), [map]);
   return (
     <mesh rotation-x={-Math.PI / 2} receiveShadow>
       <planeGeometry args={[80, 80]} />
-      <meshStandardMaterial map={map} />
+      <meshStandardMaterial map={map} color={theme.groundTint} />
     </mesh>
   );
 }

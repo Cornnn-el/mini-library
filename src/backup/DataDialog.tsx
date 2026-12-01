@@ -12,7 +12,7 @@ import { deleteAllData, parseBackup, previewImport, runImport, type ImportPrevie
 import { storageInfo, type StorageInfo } from './status';
 
 const ROWS: [TableName, string][] = [
-  ['pages', 'Notes'], ['files', 'Attachments'], ['tracks', 'Songs'], ['vocab', 'Vocabulary'], ['cards', 'Cards'],
+  ['islands', 'Islands'], ['pages', 'Notes'], ['files', 'Attachments'], ['tracks', 'Songs'], ['vocab', 'Vocabulary'], ['cards', 'Cards'],
   ['reviews', 'Review history'], ['studyLog', 'Study log'], ['settings', 'Settings'],
 ];
 
@@ -50,7 +50,7 @@ export function DataDialog({ onClose, onBackedUp }: { onClose: () => void; onBac
   }, []);
 
   useEffect(() => { alive.current = true; return () => { alive.current = false; abort.current?.abort(); }; }, []);
-  useEffect(() => { void refreshHealth(true); void estimateSizes().then((s) => alive.current && setSizes(s)).catch(() => {}); }, [refreshHealth]);
+  useEffect(() => { void refreshHealth(true); void estimateSizes().then((s) => alive.current && setSizes(s)).catch(() => { }); }, [refreshHealth]);
   useEffect(() => {
     if (!parsed) { setPreview(null); return; }
     let on = true;

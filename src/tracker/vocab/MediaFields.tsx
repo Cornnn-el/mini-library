@@ -7,9 +7,11 @@ interface Props {
   onImage: (id?: string) => void; onAudio: (id?: string) => void;
   /** Ids created during this edit session, so cancelling can clean them up. */
   onCreated: (id: string) => void;
+  /** Topic cards have a picture but no audio. */
+  noAudio?: boolean;
 }
 
-export function MediaFields({ imageId, audioId, onImage, onAudio, onCreated }: Props) {
+export function MediaFields({ imageId, audioId, onImage, onAudio, onCreated, noAudio }: Props) {
   const img = useFileUrl(imageId), aud = useFileUrl(audioId);
   const [err, setErr] = useState('');
 
@@ -26,7 +28,7 @@ export function MediaFields({ imageId, audioId, onImage, onAudio, onCreated }: P
     <div className="media">
       <div className="media-col">
         <span className="lbl">Picture</span>
-        {img && <img src={img} alt="Attached to this word" className="media-img" />}
+        {img && <img src={img} alt="Attached to this item" className="media-img" />}
         <div className="media-btns">
           <label className="btn small file-btn">{imageId ? 'Replace picture' : 'Add picture'}
             <input type="file" accept="image/*" onChange={(e) => { void pick(e.target.files?.[0], 'image', onImage); e.target.value = ''; }} />
@@ -34,7 +36,7 @@ export function MediaFields({ imageId, audioId, onImage, onAudio, onCreated }: P
           {imageId && <button type="button" className="btn small" onClick={() => onImage(undefined)}>Remove</button>}
         </div>
       </div>
-      <div className="media-col">
+      {!noAudio && <div className="media-col">
         <span className="lbl">Audio</span>
         {aud && <audio src={aud} controls className="media-aud" aria-label="Attached audio" />}
         <div className="media-btns">
@@ -43,7 +45,7 @@ export function MediaFields({ imageId, audioId, onImage, onAudio, onCreated }: P
           </label>
           {audioId && <button type="button" className="btn small" onClick={() => onAudio(undefined)}>Remove</button>}
         </div>
-      </div>
+      </div>}
       {err && <p className="qa-warn" role="alert">{err}</p>}
     </div>
   );

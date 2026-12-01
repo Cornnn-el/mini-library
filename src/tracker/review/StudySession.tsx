@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useIslands, usePack } from '../../islands/store';
 import { REVIEW } from '../../config';
 import type { SettingsRow } from '../../db/db';
 import { useEscLayer } from '../shared/useEscLayer';
@@ -13,17 +14,22 @@ interface Props { source: Source; settings: SettingsRow; onExit: () => void }
 
 /** One card at a time: front, answer, rate. Keys: Space/Enter, 1-4, Z to undo, Esc to stop. */
 export function StudySession({ source, settings, onExit }: Props) {
+  const pack = usePack();
   const s = useSession(source, settings);
   const [outcome, setOutcome] = useState<Outcome | null>(null); // null = front side
   const revealedAt = useRef(0);
   useEscLayer(true, onExit);
+
+  // Islands cannot be switched while cards are on screen (the island panel reads this flag).
+  const setReviewActive = useIslands((x) => x.setReviewActive);
+  useEffect(() => { setReviewActive(!s.finished); return () => setReviewActive(false); }, [s.finished, setReviewActive]);
 
   const reveal = (o: Outcome) => { revealedAt.current = Date.now(); setOutcome(o); };
   const suggested: Rating = outcome && outcome.ok === false ? 1 : 3;
   const rate = async (r: Rating) => { const ok = outcome?.ok; setOutcome(null); await s.answer(r, ok ?? r >= 3); };
   const undo = async () => { setOutcome(null); await s.undoLast(); };
 
-  const spec = s.current && s.vocab ? cardSpec(s.current, s.vocab) : null;
+  const spec = s.current && s.vocab ? cardSpec(s.current, s.vocab, pack) : null;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

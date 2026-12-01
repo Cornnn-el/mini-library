@@ -1,4 +1,5 @@
 import type { Article, CaseName, Example, Level, Register, VerbInfo, VocabRow, VocabType } from '../../db/db';
+import { packFor, type LanguagePack } from '../../languages/packs';
 import { capFirst, type Parsed } from './parse';
 
 /** Editable form state: plain strings everywhere so inputs stay controlled. */
@@ -12,6 +13,8 @@ export interface Draft {
   register: Register | '';
   article: Article | '';
   plural: string;
+  /** Reading of the word (kana, pinyin, romaji) on languages that have one. */
+  reading: string;
   verb: VerbInfo;
   adjective: { comparative: string; superlative: string };
   preposition: { cases: CaseName[] };
@@ -24,7 +27,7 @@ export interface Draft {
 export const emptyVerb = (): VerbInfo => ({ auxiliary: 'haben', separable: false, irregular: false });
 
 export const emptyDraft = (): Draft => ({
-  lemma: '', type: 'other', meaning: '', notes: '', tags: [], level: '', register: '', article: '', plural: '',
+  lemma: '', type: 'other', meaning: '', notes: '', tags: [], level: '', register: '', article: '', plural: '', reading: '',
   verb: emptyVerb(), adjective: { comparative: '', superlative: '' }, preposition: { cases: [] },
   examples: [], suspended: false,
 });
@@ -33,7 +36,7 @@ export function draftFromVocab(v: VocabRow): Draft {
   return {
     ...emptyDraft(),
     lemma: v.lemma, type: v.type, meaning: v.meaning, notes: v.notes, tags: [...v.tags], level: v.level ?? '', register: v.register ?? '',
-    article: v.article ?? '', plural: v.plural ?? '',
+    article: v.article ?? '', plural: v.plural ?? '', reading: v.reading ?? '',
     verb: { ...emptyVerb(), ...v.verb, praesens: v.verb?.praesens ? { ...v.verb.praesens } : undefined },
     adjective: { comparative: v.adjective?.comparative ?? '', superlative: v.adjective?.superlative ?? '' },
     preposition: { cases: [...(v.preposition?.cases ?? [])] },
@@ -69,40 +72,46 @@ function cleanVerb(v: VerbInfo): VerbInfo {
   return out;
 }
 
-/** Turn form state into a stored word. Only fields that belong to the type are kept. */
-export function vocabFromDraft(d: Draft, prev?: VocabRow, now = Date.now(), id: string = crypto.randomUUID()): VocabRow {
+/**
+ * Turn form state into a stored word. Only fields that belong to the type, and to the island's language pack, are kept:
+ * no article, plural or verb forms outside German, no reading unless the language has one, no type/level/register on topic cards.
+ */
+export function vocabFromDraft(d: Draft, prev?: VocabRow, now = Date.now(), id: string = crypto.randomUUID(), islandId: string = prev?.islandId ?? '', pack: LanguagePack = packFor(null)): VocabRow {
+  const type = pack.types.length ? d.type : 'other';
   const examples: Example[] = d.examples
     .map((e) => (t(e.tr) ? { de: t(e.de), tr: t(e.tr) } : { de: t(e.de) }))
     .filter((e) => e.de);
   const v: VocabRow = {
-    id: prev?.id ?? id,
-    lemma: d.type === 'noun' ? capFirst(t(d.lemma)) : t(d.lemma),
-    type: d.type, meaning: t(d.meaning), notes: t(d.notes), tags: normTags(d.tags), examples,
+    id: prev?.id ?? id, islandId,
+    lemma: type === 'noun' && pack.id === 'de' ? capFirst(t(d.lemma)) : t(d.lemma),
+    type, meaning: t(d.meaning), notes: t(d.notes), tags: normTags(d.tags), examples,
     suspended: d.suspended, createdAt: prev?.createdAt ?? now, updatedAt: now,
   };
-  if (d.level) v.level = d.level;
-  if (d.register) v.register = d.register;
-  if (d.type === 'noun') {
-    if (d.article) v.article = d.article;
-    if (t(d.plural)) v.plural = t(d.plural);
+  if (d.level && pack.fields.level) v.level = d.level;
+  if (d.register && pack.fields.register) v.register = d.register;
+  if (pack.fields.reading && t(d.reading)) v.reading = t(d.reading);
+  if (type === 'noun') {
+    if (d.article && pack.fields.article) v.article = d.article;
+    if (t(d.plural) && pack.fields.plural) v.plural = t(d.plural);
   }
-  if (d.type === 'verb') v.verb = cleanVerb(d.verb);
-  if (d.type === 'adjective') {
+  if (type === 'verb' && pack.fields.grammar) v.verb = cleanVerb(d.verb);
+  if (type === 'adjective' && pack.fields.grammar) {
     const a: NonNullable<VocabRow['adjective']> = {};
     if (t(d.adjective.comparative)) a.comparative = t(d.adjective.comparative);
     if (t(d.adjective.superlative)) a.superlative = t(d.adjective.superlative);
     if (Object.keys(a).length) v.adjective = a;
   }
-  if (d.type === 'preposition' && d.preposition.cases.length) v.preposition = { cases: [...d.preposition.cases] };
+  if (type === 'preposition' && pack.fields.grammar && d.preposition.cases.length) v.preposition = { cases: [...d.preposition.cases] };
   if (d.audioFileId) v.audioFileId = d.audioFileId;
   if (d.imageFileId) v.imageFileId = d.imageFileId;
   return v;
 }
 
-export function validateDraft(d: Draft): string[] {
+export function validateDraft(d: Draft, pack: LanguagePack = packFor(null)): string[] {
   const errors: string[] = [];
-  if (!t(d.lemma)) errors.push('Enter the German word.');
-  if (!t(d.meaning)) errors.push('Enter a meaning.');
+  const topic = pack.id === 'topic';
+  if (!t(d.lemma)) errors.push(topic ? 'Enter the front of the card.' : `Enter the ${pack.label} word.`);
+  if (!t(d.meaning)) errors.push(topic ? 'Enter the back of the card.' : 'Enter a meaning.');
   return errors;
 }
 
@@ -113,14 +122,14 @@ export function findDuplicates<T extends Pick<VocabRow, 'lemma' | 'type'>>(list:
 }
 
 /** Build a stored word from a CSV row. Overwrite keeps id, dates, files, suspended and verb/adjective data. */
-export function vocabFromImport(d: import('./csv').ImportVocab, prev?: VocabRow, now = Date.now(), id: string = crypto.randomUUID()): VocabRow {
+export function vocabFromImport(d: import('./csv').ImportVocab, prev?: VocabRow, now = Date.now(), id: string = crypto.randomUUID(), islandId: string = prev?.islandId ?? ''): VocabRow {
   const v: VocabRow = {
     ...(prev ?? {}),
-    id: prev?.id ?? id,
+    id: prev?.id ?? id, islandId,
     lemma: d.lemma, type: d.type, meaning: d.meaning, notes: d.notes, tags: d.tags, examples: d.examples,
     suspended: prev?.suspended ?? false, createdAt: prev?.createdAt ?? now, updatedAt: now,
-    level: d.level, article: d.article, plural: d.plural, register: d.register,
+    level: d.level, article: d.article, plural: d.plural, register: d.register, reading: d.reading,
   };
-  for (const k of ['level', 'article', 'plural', 'register'] as const) if (v[k] === undefined) delete v[k];
+  for (const k of ['level', 'article', 'plural', 'register', 'reading'] as const) if (v[k] === undefined) delete v[k];
   return v;
 }

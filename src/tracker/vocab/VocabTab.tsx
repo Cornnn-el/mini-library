@@ -8,7 +8,8 @@ import { VocabEditor } from './VocabEditor';
 import { VocabFilters } from './VocabFilters';
 import { VocabList } from './VocabList';
 import { draftFromParsed, emptyDraft, type Draft } from './model';
-import { parseGerman } from './parse';
+import { usePack } from '../../islands/store';
+import { parseGerman, plainParse } from './parse';
 import { DEFAULT_FILTERS, filterVocab, sortVocab, type Filters } from './search';
 import { useVocab } from './store';
 import { vocabToCsv } from './csv';
@@ -18,6 +19,7 @@ import '../shared/shared.css';
 type Panel = null | { kind: 'edit'; word: VocabRow | null; seed?: Draft } | { kind: 'csv' } | { kind: 'ref' };
 
 export default function VocabTab() {
+  const pack = usePack();
   const { items, statuses, loaded, load } = useVocab();
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [panel, setPanel] = useState<Panel>(null);
@@ -30,19 +32,19 @@ export default function VocabTab() {
     [items, statuses, filters, q],
   );
 
-  const details = (german: string, meaning: string) => {
-    const p = parseGerman(german);
+  const details = (term: string, meaning: string) => {
+    const p = pack.smartParse ? parseGerman(term) : plainParse(term);
     setPanel({ kind: 'edit', word: null, seed: p ? draftFromParsed(p, meaning, false) : { ...emptyDraft(), meaning } });
   };
 
   return (
-    <section className="vt" aria-label="Vocabulary">
+    <section className="vt" aria-label={pack.id === 'topic' ? 'Cards' : 'Vocabulary'}>
       <div className="vt-head">
         <QuickAdd onDetails={details} />
         <div className="vt-tools">
           <button type="button" className="btn small" onClick={() => setPanel({ kind: 'csv' })}>Import CSV</button>
-          <button type="button" className="btn small" disabled={!items.length} onClick={() => download('vocab.csv', vocabToCsv(items))}>Export CSV</button>
-          <button type="button" className="btn small" onClick={() => setPanel({ kind: 'ref' })}>Quick reference</button>
+          <button type="button" className="btn small" disabled={!items.length} onClick={() => download('vocab.csv', vocabToCsv(items, pack))}>Export CSV</button>
+          {pack.quickReference && <button type="button" className="btn small" onClick={() => setPanel({ kind: 'ref' })}>Quick reference</button>}
         </div>
       </div>
       <VocabFilters filters={filters} onChange={setFilters} items={items} shown={rows.length} />

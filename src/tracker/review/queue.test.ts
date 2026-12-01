@@ -7,6 +7,7 @@ const END = NOW + 10 * 3_600_000; // end of study day
 const MIN = 60_000;
 let n = 0;
 const card = (o: Partial<CardRow> & { state: CardState }): CardRow => ({
+  islandId: 'i',
   id: 'c' + n++, vocabId: 'v' + n, key: 'recognition', kind: 'recognition', due: NOW, suspended: false, createdAt: n, ...o,
 });
 const base = { now: NOW, dayEnd: END, newLeft: 10, reviewsLeft: 100, introducedVocab: new Set<string>(), learnAheadMs: 20 * MIN };

@@ -58,6 +58,7 @@ describe('previewImport', () => {
 describe('vocabToCsv', () => {
   it('round-trips through the importer', () => {
     const v: VocabRow = {
+      islandId: 'i',
       id: '1', lemma: 'Tisch', type: 'noun', article: 'der', plural: 'Tische', meaning: 'table, "meja"', notes: 'a\nb', tags: ['home', 'a;b'],
       level: 'A1', examples: [{ de: 'Der Tisch ist groß.', tr: 'Big.' }, { de: 'Zwei Tische.' }], suspended: false, createdAt: 1, updatedAt: 1,
     };
@@ -83,7 +84,7 @@ describe('register column (optional, last)', () => {
     expect(preview('Hallo,phrase,,,hi').rows[0].data?.register).toBeUndefined();
   });
   it('is exported and round-trips', () => {
-    const v: VocabRow = { id: '1', lemma: 'Hallo', type: 'phrase', meaning: 'hi', notes: '', tags: [], examples: [], suspended: false, createdAt: 1, updatedAt: 1, register: 'informal' };
+    const v: VocabRow = { islandId: 'i', id: '1', lemma: 'Hallo', type: 'phrase', meaning: 'hi', notes: '', tags: [], examples: [], suspended: false, createdAt: 1, updatedAt: 1, register: 'informal' };
     const csv = vocabToCsv([v]);
     expect(csv.split('\r\n')[0].endsWith(',register')).toBe(true);
     expect(previewImport(parseCsv(csv), []).rows[0].data?.register).toBe('informal');

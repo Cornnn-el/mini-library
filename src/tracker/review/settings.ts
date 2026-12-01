@@ -11,6 +11,7 @@ const clamp = (v: unknown, min: number, max: number, fallback: number, int = tru
 export function normalizeSettings(raw?: Partial<SettingsRow>): SettingsRow {
   const d = SETTINGS_DEFAULTS;
   const last = raw?.lastBackupAt;
+  const active = raw?.activeIslandId;
   return {
     id: 'main',
     newPerDay: clamp(raw?.newPerDay, 0, 500, d.newPerDay),
@@ -21,5 +22,6 @@ export function normalizeSettings(raw?: Partial<SettingsRow>): SettingsRow {
     autoplayAudio: typeof raw?.autoplayAudio === 'boolean' ? raw.autoplayAudio : d.autoplayAudio,
     dailyGoal: clamp(raw?.dailyGoal, 1, 1000, d.dailyGoal),
     ...(typeof last === 'number' && Number.isFinite(last) ? { lastBackupAt: last } : {}),
+    ...(typeof active === 'string' && active ? { activeIslandId: active } : {}),
   };
 }

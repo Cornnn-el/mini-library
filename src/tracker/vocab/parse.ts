@@ -12,6 +12,12 @@ export interface Parsed {
 
 export const capFirst = (s: string) => (s ? s.charAt(0).toLocaleUpperCase('de') + s.slice(1) : s);
 
+/** Quick-add on islands without smart parsing: the text is the word, exactly as typed. */
+export function plainParse(raw: string): Parsed | null {
+  const lemma = raw.trim().replace(/\s+/g, ' ');
+  return lemma ? { lemma, type: 'other', suggestVerb: false } : null;
+}
+
 /** Smart parsing of the quick-add German field. */
 export function parseGerman(raw: string): Parsed | null {
   const s = raw.trim().replace(/\s+/g, ' ');

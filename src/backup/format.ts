@@ -1,10 +1,11 @@
 /** Backup file format: manifest, zip layout, version migration. Pure: no DB, no zip library. */
+import { DEFAULT_ISLAND_ID, defaultGermanIsland } from '../islands/model';
 
 export const APP_NAME = 'mini-library';
 /** Bump when the zip layout or the JSON shape changes, and add a step to MIGRATIONS. */
-export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION = 2;
 
-export const TABLE_NAMES = ['pages', 'files', 'tracks', 'player', 'vocab', 'cards', 'reviews', 'studyLog', 'settings'] as const;
+export const TABLE_NAMES = ['islands', 'pages', 'files', 'tracks', 'player', 'vocab', 'cards', 'reviews', 'studyLog', 'settings'] as const;
 export type TableName = (typeof TABLE_NAMES)[number];
 
 export interface Manifest {
@@ -52,16 +53,39 @@ export function validateManifest(raw: unknown): ManifestResult {
   };
 }
 
-/** MIGRATIONS[n] upgrades a backup from format n to n + 1. Empty while only v1 exists. */
+/**
+ * MIGRATIONS[n] upgrades a backup from format n to n + 1.
+ * 1 -> 2 (islands): everything a v1 backup holds belongs to the default German island. That island is added
+ * with updatedAt 0, so when it is merged into an app that already has a German island, the app's own island
+ * (name, theme, sign) always wins and no second German island appears.
+ */
 export type MigrationSteps = Record<number, (b: RawBackup) => RawBackup>;
-export const MIGRATIONS: MigrationSteps = {};
+export const MIGRATIONS: MigrationSteps = {
+  1: (b) => {
+    const t = b.tables;
+    const put = (rows: any[] | undefined) => rows?.map((r) => ({ ...r, islandId: r.islandId ?? DEFAULT_ISLAND_ID }));
+    const pages = [...(t.pages ?? [])].sort((a, c) => (a.createdAt ?? 0) - (c.createdAt ?? 0));
+    const order = new Map(pages.map((p, i) => [p.id, i]));
+    const created = Date.parse(b.manifest.exportedAt);
+    return {
+      ...b,
+      tables: {
+        ...t,
+        islands: t.islands?.length ? t.islands : [{ ...defaultGermanIsland(Number.isFinite(created) ? created : Date.now()), updatedAt: 0 }],
+        pages: (t.pages ?? []).map((p) => ({ ...p, islandId: p.islandId ?? DEFAULT_ISLAND_ID, parentId: p.parentId ?? null, order: p.order ?? order.get(p.id) ?? 0 })),
+        vocab: put(t.vocab), cards: put(t.cards), reviews: put(t.reviews), studyLog: put(t.studyLog),
+      },
+    };
+  },
+};
 
 export function migrateBackup(b: RawBackup, from: number, to: number = FORMAT_VERSION, steps: MigrationSteps = MIGRATIONS): RawBackup {
   let cur = b;
   for (let v = from; v < to; v++) {
     const step = steps[v];
     if (!step) throw new Error(`No migration from backup format ${v} to ${v + 1}.`);
-    cur = step(cur);
+    const next = step(cur);
+    cur = { ...next, manifest: { ...next.manifest, formatVersion: v + 1 } };
   }
   return cur;
 }

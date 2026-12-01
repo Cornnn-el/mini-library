@@ -1,10 +1,13 @@
 import { TRACKER } from '../../config';
 import type { VocabRow } from '../../db/db';
 
-export function pickGermanVoice<T extends { lang: string }>(voices: readonly T[]): T | null {
-  const norm = (v: T) => v.lang.replace('_', '-').toLowerCase();
-  return voices.find((v) => norm(v) === 'de-de') ?? voices.find((v) => norm(v) === 'de' || norm(v).startsWith('de-')) ?? null;
+/** Exact tag first (es-ES), then any voice of the same language (es-MX). Never a voice of another language. */
+export function pickVoice<T extends { lang: string }>(voices: readonly T[], tag: string): T | null {
+  const norm = (s: string) => s.replace('_', '-').toLowerCase();
+  const want = norm(tag), primary = want.split('-')[0];
+  return voices.find((v) => norm(v.lang) === want) ?? voices.find((v) => { const l = norm(v.lang); return l === primary || l.startsWith(primary + '-'); }) ?? null;
 }
+export const pickGermanVoice = <T extends { lang: string }>(voices: readonly T[]) => pickVoice(voices, 'de-DE');
 
 /** Nouns are read with their article so the gender is heard too. */
 export const speechText = (v: Pick<VocabRow, 'lemma' | 'type' | 'article'>) =>
@@ -22,16 +25,18 @@ async function loadVoices(synth: SpeechSynthesis) {
   });
 }
 
-/** Speak German text. Only call from a click. Never speaks with a non-German voice. */
-export async function speakGerman(text: string): Promise<SpeakResult> {
+/** Speak text in a language (BCP-47 tag). Only call from a click. Never speaks with a voice of another language. */
+export async function speak(text: string, tag: string): Promise<SpeakResult> {
   if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') return 'unsupported';
-  const voice = pickGermanVoice(await loadVoices(speechSynthesis));
+  const voice = pickVoice(await loadVoices(speechSynthesis), tag);
   if (!voice) return 'no-voice';
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'de-DE';
+  u.lang = tag;
   u.voice = voice;
   u.rate = TRACKER.speechRate;
   speechSynthesis.speak(u);
   return 'ok';
 }
+
+export const speakGerman = (text: string) => speak(text, 'de-DE');

@@ -1,4 +1,25 @@
 import Dexie, { type Table } from 'dexie';
+import { defaultGermanIsland, DEFAULT_ISLAND_ID } from '../islands/model';
+
+export type IslandKind = 'language' | 'topic';
+
+/** A separate study space: its own notes, vocabulary, cards, reviews and study log. */
+export interface IslandRow {
+  id: string;
+  name: string;
+  kind: IslandKind;
+  /** Language islands only: 'de', 'ja', 'es', ... */
+  languageCode?: string;
+  themeId: string;
+  /** For future generated layouts. */
+  seed: number;
+  /** Text on the entrance sign. */
+  buildingName: string;
+  archived: boolean;
+  order: number;
+  createdAt: number;
+  updatedAt: number;
+}
 
 export interface PageRow {
   id: string;
@@ -7,6 +28,15 @@ export interface PageRow {
   content: unknown[];
   createdAt: number;
   updatedAt: number;
+  islandId: string;
+  /** null = top level. */
+  parentId: string | null;
+  /** Position among its siblings (0, 1, 2 ...). */
+  order: number;
+  /** One emoji. */
+  icon?: string;
+  /** id in the files table. */
+  coverFileId?: string;
 }
 
 export interface FileRow {
@@ -62,6 +92,7 @@ export interface Example { de: string; tr?: string }
 
 export interface VocabRow {
   id: string;
+  islandId: string;
   lemma: string;
   type: VocabType;
   meaning: string;
@@ -69,6 +100,8 @@ export interface VocabRow {
   tags: string[];
   level?: Level;
   register?: Register;
+  /** Kana, pinyin or romanization (non-German language islands). */
+  reading?: string;
   article?: Article;
   plural?: string;
   verb?: VerbInfo;
@@ -88,6 +121,7 @@ export type CardState = 'new' | 'learning' | 'review' | 'relearning';
 /** FSRS scheduling fields are optional: a card that was never reviewed has none. */
 export interface CardRow {
   id: string;
+  islandId: string;
   vocabId: string;
   /** Stable identity per word: 'recognition', 'cloze:2', ... */
   key: string;
@@ -109,6 +143,7 @@ export interface CardRow {
 
 export interface ReviewRow {
   id: string;
+  islandId: string;
   cardId: string;
   vocabId: string;
   ts: number;
@@ -122,6 +157,7 @@ export interface ReviewRow {
 
 export interface StudyLogRow {
   id: string;
+  islandId: string;
   date: string; // 'YYYY-MM-DD', local
   minutes?: number;
   category?: 'grammar' | 'listening' | 'speaking' | 'reading' | 'writing' | 'vocab' | 'other';
@@ -140,9 +176,12 @@ export interface SettingsRow {
   dailyGoal: number;
   /** When the last backup export finished (ms). Per device, never exported. */
   lastBackupAt?: number;
+  /** The island that is open. Kept when other settings are saved. */
+  activeIslandId?: string;
 }
 
 class MiniDB extends Dexie {
+  islands!: Table<IslandRow, string>;
   pages!: Table<PageRow, string>;
   files!: Table<FileRow, string>;
   tracks!: Table<TrackRow, string>;
@@ -166,20 +205,42 @@ class MiniDB extends Dexie {
       studyLog: 'id, date',
       settings: 'id',
     });
+    // v4 (islands + nested pages). Adds the islands table and islandId indexes. Booleans and null cannot be
+    // indexed, so pages are listed by islandId and the tree is built in memory. [islandId+ts] makes the
+    // per-island daily review count a single range query.
+    this.version(4)
+      .stores({
+        islands: 'id, order',
+        pages: 'id, createdAt, updatedAt, islandId',
+        vocab: 'id, lemma, type, level, article, createdAt, updatedAt, islandId, *tags',
+        cards: 'id, vocabId, key, kind, due, islandId',
+        reviews: 'id, cardId, vocabId, ts, islandId, [islandId+ts]',
+        studyLog: 'id, date, islandId',
+      })
+      .upgrade(async (tx) => {
+        await tx.table('islands').put(defaultGermanIsland());
+        const pages = await tx.table('pages').orderBy('createdAt').toArray();
+        await tx.table('pages').bulkPut(pages.map((p, i) => ({ ...p, islandId: DEFAULT_ISLAND_ID, parentId: null, order: i })));
+        for (const t of ['vocab', 'cards', 'reviews', 'studyLog']) {
+          await tx.table(t).toCollection().modify((r: { islandId?: string }) => { r.islandId = DEFAULT_ISLAND_ID; });
+        }
+      });
+    // A brand-new database has nothing to upgrade, so it gets the first island here.
+    this.on('populate', (tx) => { void tx.table('islands').put(defaultGermanIsland()); });
   }
 }
 
 export const db = new MiniDB();
 
-export function newPage(title = 'Untitled'): PageRow {
+export function newPage(islandId: string, title = 'Untitled', parentId: string | null = null, order = 0): PageRow {
   const now = Date.now();
-  return { id: crypto.randomUUID(), title, content: [], createdAt: now, updatedAt: now };
+  return { id: crypto.randomUUID(), title, content: [], createdAt: now, updatedAt: now, islandId, parentId, order };
 }
 
-/** Create the first page once, even if two mounts race (StrictMode). */
-export async function ensureOnePage(): Promise<PageRow[]> {
+/** Create the first page of an island once, even if two mounts race (StrictMode). */
+export async function ensureOnePage(islandId: string): Promise<PageRow[]> {
   return db.transaction('rw', db.pages, async () => {
-    if ((await db.pages.count()) === 0) await db.pages.add(newPage('First page'));
-    return db.pages.orderBy('createdAt').toArray();
+    if ((await db.pages.where('islandId').equals(islandId).count()) === 0) await db.pages.add(newPage(islandId, 'First page'));
+    return db.pages.where('islandId').equals(islandId).toArray();
   });
 }

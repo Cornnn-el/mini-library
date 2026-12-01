@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { CardRow, SettingsRow } from '../../db/db';
 import { HintToast } from '../shared/HintToast';
+import { useActiveIsland, usePack } from '../../islands/store';
 import { useVocab } from '../vocab/store';
 import { FreeDialog } from './FreeDialog';
 import { SettingsDialog } from './SettingsDialog';
@@ -20,14 +21,17 @@ export default function ReviewTab({ onGoVocab, practice, onPracticeStarted }: { 
   const [panel, setPanel] = useState<Panel>(null);
   const [source, setSource] = useState<Source | null>(null);
   const load = useVocab((s) => s.load);
+  const island = useActiveIsland();
+  const pack = usePack();
+  const islandId = island?.id ?? '';
 
   const refresh = useCallback(async () => {
     const settings = await loadSettings();
     const now = Date.now();
-    const [plan, used, words] = await Promise.all([planToday(settings, now), usageToday(now, settings.rolloverHour), db.vocab.count()]);
-    const dueLater = await db.cards.filter((c) => !c.suspended && c.state !== 'new' && c.due > now).count();
+    const [plan, used, words] = await Promise.all([planToday(settings, islandId, now), usageToday(now, settings.rolloverHour, islandId), db.vocab.where('islandId').equals(islandId).count()]);
+    const dueLater = await db.cards.where('islandId').equals(islandId).filter((c) => !c.suspended && c.state !== 'new' && c.due > now).count();
     setHome({ settings, ids: plan.ids, counts: { new: plan.counts.new, learning: plan.counts.learning, review: plan.counts.review }, newDone: used.newDone, reviewsDone: used.reviewsDone, words, dueLater });
-  }, []);
+  }, [islandId]);
 
   useEffect(() => { void refresh(); }, [refresh]);
 
@@ -35,13 +39,13 @@ export default function ReviewTab({ onGoVocab, practice, onPracticeStarted }: { 
   useEffect(() => {
     if (!practice?.length) return;
     let alive = true;
-    void freeCards(practice, ['recognition', 'production', 'article', 'cloze']).then((cards) => {
+    void freeCards(practice, [...pack.cardKinds]).then((cards) => {
       if (!alive) return;
       onPracticeStarted?.();
       if (cards.length) setSource({ kind: 'free', cards: cards.sort(() => Math.random() - 0.5) });
     });
     return () => { alive = false; };
-  }, [practice, onPracticeStarted]);
+  }, [practice, onPracticeStarted, pack]);
 
   const exit = () => { setSource(null); void refresh(); void load(); };
 
@@ -55,8 +59,8 @@ export default function ReviewTab({ onGoVocab, practice, onPracticeStarted }: { 
       <div className="rv-card">
         <h2>Today</h2>
         {home.words === 0 ? (
-          <div className="vl-empty"><h3>No words yet</h3><p>Add a few words in the Vocab tab, then come back to study them.</p>
-            <button type="button" className="btn primary" onClick={onGoVocab}>Go to Vocab</button></div>
+          <div className="vl-empty"><h3>No {pack.id === 'topic' ? 'cards' : 'words'} yet</h3><p>Add a few {pack.id === 'topic' ? 'cards' : 'words'} in the {pack.tabLabel} tab, then come back to study them.</p>
+            <button type="button" className="btn primary" onClick={onGoVocab}>Go to {pack.tabLabel}</button></div>
         ) : (
           <>
             <ul className="rv-counts" aria-label="Cards to study today">
@@ -71,7 +75,7 @@ export default function ReviewTab({ onGoVocab, practice, onPracticeStarted }: { 
               </button>
               <button type="button" className="btn" onClick={() => setPanel('free')}>Free practice…</button>
             </div>
-            {total === 0 && <p className="help">{home.dueLater ? `${home.dueLater} cards are scheduled for later. ` : ''}Nothing is due. You can still practice with Free practice, or add more words.</p>}
+            {total === 0 && <p className="help">{home.dueLater ? `${home.dueLater} cards are scheduled for later. ` : ''}Nothing is due. You can still practice with Free practice, or add more {pack.id === 'topic' ? 'cards' : 'words'}.</p>}
           </>
         )}
         <button type="button" className="btn small rv-set" onClick={() => setPanel('settings')}>Settings…</button>

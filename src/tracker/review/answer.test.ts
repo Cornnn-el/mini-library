@@ -3,9 +3,10 @@ import type { CardRow, VocabRow } from '../../db/db';
 import { acceptableAnswers, cardSpec, checkAnswer, parseCloze } from './answer';
 
 const vocab = (o: Partial<VocabRow> = {}): VocabRow => ({
+  islandId: 'i',
   id: 'v', lemma: 'Tisch', type: 'noun', article: 'der', meaning: 'table', notes: '', tags: [], examples: [], suspended: false, createdAt: 1, updatedAt: 1, ...o,
 });
-const card = (kind: CardRow['kind'], clozeIndex?: number): CardRow => ({ id: 'c', vocabId: 'v', key: kind, kind, clozeIndex, state: 'new', due: 0, suspended: false, createdAt: 1 });
+const card = (kind: CardRow['kind'], clozeIndex?: number): CardRow => ({ id: 'c', islandId: 'i', vocabId: 'v', key: kind, kind, clozeIndex, state: 'new', due: 0, suspended: false, createdAt: 1 });
 
 describe('checkAnswer', () => {
   it('exact match is ok and exact', () => {

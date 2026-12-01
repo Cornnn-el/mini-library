@@ -5,6 +5,7 @@ import { Hud } from './world/Hud';
 import { Player } from './player/Player';
 import { hasEscLayer } from './tracker/shared/escLayers';
 import { persistOnFirstInteraction } from './backup/status';
+import { useIslands } from './islands/store';
 
 // BlockNote + Mantine are heavy: load them only when the library is needed.
 const loadLibrary = () => import('./library/Library');
@@ -15,6 +16,8 @@ export default function App() {
   const fading = useApp((s) => s.fading);
 
   useEffect(() => persistOnFirstInteraction(), []);
+  // Load islands first: the street theme, the sign and every tab read the open island from here.
+  useEffect(() => { void useIslands.getState().init(); }, []);
 
   useEffect(() => {
     // Prefetch the library chunk once the street has settled.

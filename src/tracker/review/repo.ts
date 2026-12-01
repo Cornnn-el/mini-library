@@ -9,17 +9,18 @@ export async function loadSettings(): Promise<SettingsRow> {
 }
 
 export async function saveSettings(s: SettingsRow): Promise<SettingsRow> {
-  // lastBackupAt belongs to the backup feature: never overwrite it from this dialog.
+  // lastBackupAt (backup) and activeIslandId (islands) belong to other features: never overwrite them from this dialog.
   const cur = await db.settings.get('main');
-  const clean = normalizeSettings({ ...s, lastBackupAt: cur?.lastBackupAt });
+  const clean = normalizeSettings({ ...s, lastBackupAt: cur?.lastBackupAt, activeIslandId: cur?.activeIslandId });
   await db.settings.put(clean);
   return clean;
 }
 
 /** What was already done in the current study day (scheduled mode only). */
-export async function usageToday(now: number, rollover: number) {
+export async function usageToday(now: number, rollover: number, islandId: string) {
   const from = studyDayStart(now, rollover), to = studyDayEnd(now, rollover);
-  const rows = await db.reviews.where('ts').between(from, to, true, false).toArray();
+  // Daily limits are per island: only this island's answers count against them.
+  const rows = await db.reviews.where('[islandId+ts]').between([islandId, from], [islandId, to], true, false).toArray();
   const scheduled = rows.filter((r) => r.mode === 'scheduled');
   const introduced = new Set(scheduled.filter((r) => r.prevState === 'new').map((r) => r.vocabId));
   const newDone = new Set(scheduled.filter((r) => r.prevState === 'new').map((r) => r.cardId)).size;
@@ -28,15 +29,15 @@ export async function usageToday(now: number, rollover: number) {
 }
 
 /** Cards that could be studied now. Reads the table once; nothing is kept in React state. */
-async function candidateCards(dayEnd: number, now: number): Promise<CardRow[]> {
+async function candidateCards(dayEnd: number, now: number, islandId: string): Promise<CardRow[]> {
   const learnAhead = now + REVIEW.learnAheadMin * 60_000;
-  return db.cards.filter((c) => !c.suspended && (c.state === 'new' || c.due < Math.max(dayEnd, learnAhead))).toArray();
+  return db.cards.where('islandId').equals(islandId).filter((c) => !c.suspended && (c.state === 'new' || c.due < Math.max(dayEnd, learnAhead))).toArray();
 }
 
-export async function planToday(s: SettingsRow, now = Date.now()): Promise<QueuePlan> {
+export async function planToday(s: SettingsRow, islandId: string, now = Date.now()): Promise<QueuePlan> {
   const dayEnd = studyDayEnd(now, s.rolloverHour);
-  const used = await usageToday(now, s.rolloverHour);
-  return buildQueue(await candidateCards(dayEnd, now), {
+  const used = await usageToday(now, s.rolloverHour, islandId);
+  return buildQueue(await candidateCards(dayEnd, now, islandId), {
     now, dayEnd, learnAheadMs: REVIEW.learnAheadMin * 60_000, introducedVocab: used.introduced,
     newLeft: Math.max(0, s.newPerDay - used.newDone), reviewsLeft: Math.max(0, s.maxReviewsPerDay - used.reviewsDone),
   });

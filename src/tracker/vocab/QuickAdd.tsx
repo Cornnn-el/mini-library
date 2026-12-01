@@ -2,10 +2,12 @@ import { useMemo, useRef, useState } from 'react';
 import { useVocab } from './store';
 import { GermanField } from '../shared/GermanField';
 import { draftFromParsed, findDuplicates, vocabFromDraft } from './model';
-import { parseGerman } from './parse';
+import { usePack } from '../../islands/store';
+import { plainParse, parseGerman } from './parse';
 
-/** Two fields, Enter saves. Focus goes back to the German field for the next word. */
-export function QuickAdd({ onDetails }: { onDetails: (german: string, meaning: string) => void }) {
+/** Two fields, Enter saves. Focus goes back to the first field for the next word. */
+export function QuickAdd({ onDetails }: { onDetails: (term: string, meaning: string) => void }) {
+  const pack = usePack();
   const items = useVocab((s) => s.items);
   const save = useVocab((s) => s.save);
   const [de, setDe] = useState('');
@@ -15,7 +17,7 @@ export function QuickAdd({ onDetails }: { onDetails: (german: string, meaning: s
   const [flash, setFlash] = useState('');
   const first = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
 
-  const parsed = useMemo(() => parseGerman(de), [de]);
+  const parsed = useMemo(() => (pack.smartParse ? parseGerman(de) : plainParse(de)), [de, pack]);
   const type = asVerb ? 'verb' : parsed?.type ?? 'other';
   const dupes = useMemo(() => (parsed ? findDuplicates(items, parsed.lemma, type) : []), [items, parsed, type]);
 
@@ -25,7 +27,7 @@ export function QuickAdd({ onDetails }: { onDetails: (german: string, meaning: s
     if (!parsed) { first.current?.focus(); return; }
     if (!mean.trim()) { setFlash('Add a meaning first.'); return; }
     if (dupes.length && !confirmDup) { setConfirmDup(true); return; }
-    await save(vocabFromDraft(draftFromParsed(parsed, mean, asVerb)));
+    await save(vocabFromDraft(draftFromParsed(parsed, mean, asVerb), undefined, undefined, undefined, undefined, pack));
     setFlash(`Saved "${parsed.article ? parsed.article + ' ' : ''}${parsed.lemma}".`);
     reset();
   };
@@ -33,11 +35,11 @@ export function QuickAdd({ onDetails }: { onDetails: (german: string, meaning: s
   const onText = (set: (v: string) => void) => (v: string) => { set(v); setConfirmDup(false); setFlash(''); };
 
   return (
-    <form className="qa" onSubmit={(e) => { e.preventDefault(); void submit(); }} aria-label="Quick add word">
+    <form className="qa" onSubmit={(e) => { e.preventDefault(); void submit(); }} aria-label={pack.id === 'topic' ? 'Quick add card' : 'Quick add word'}>
       <div className="qa-fields">
-        <GermanField label="German" value={de} onChange={(v) => { onText(setDe)(v); setAsVerb(false); }} inputRef={first}
-          placeholder="e.g. der Tisch, gehen" onEnter={(e) => { e.preventDefault(); void submit(); }} />
-        <GermanField label="Meaning" lang="en" value={mean} onChange={onText(setMean)} placeholder="e.g. table"
+        <GermanField label={pack.termLabel} value={de} onChange={(v) => { onText(setDe)(v); setAsVerb(false); }} inputRef={first}
+          placeholder={pack.termPlaceholder} onEnter={(e) => { e.preventDefault(); void submit(); }} />
+        <GermanField label={pack.meaningLabel} lang="en" value={mean} onChange={onText(setMean)} placeholder={pack.meaningPlaceholder}
           onEnter={(e) => { e.preventDefault(); void submit(); }} />
         <div className="qa-actions">
           <button type="submit" className="btn primary">Add</button>

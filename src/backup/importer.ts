@@ -1,4 +1,5 @@
 import { PLAYER } from '../config';
+import { DEFAULT_ISLAND_ID, defaultGermanIsland } from '../islands/model';
 import { db, type CardRow, type FileRow, type TrackRow } from '../db/db';
 import { normalizeSettings } from '../tracker/review/settings';
 import {
@@ -46,6 +47,17 @@ export async function parseBackup(file: Blob, signal?: AbortSignal): Promise<Par
 
   const migrated = migrateBackup({ manifest: v.manifest, tables }, v.manifest.formatVersion, FORMAT_VERSION);
 
+  // Rows must belong to an island the backup contains. Anything else goes to the German island, so no data is lost.
+  const known = new Set((migrated.tables.islands ?? []).map((i) => i.id));
+  let stray = 0;
+  for (const t of ['pages', 'vocab', 'cards', 'reviews', 'studyLog'] as const) {
+    for (const r of migrated.tables[t] ?? []) if (!r.islandId || !known.has(r.islandId)) { r.islandId = DEFAULT_ISLAND_ID; stray++; }
+  }
+  if (stray) {
+    if (!known.has(DEFAULT_ISLAND_ID)) migrated.tables.islands = [...(migrated.tables.islands ?? []), { ...defaultGermanIsland(), updatedAt: 0 }];
+    warnings.push(`${stray} record(s) pointed at an island that is not in the backup. They were attached to the German island.`);
+  }
+
   const missing: string[] = [];
   for (const f of migrated.tables.files ?? []) if (!entries.has(filePath(f.id))) missing.push(filePath(f.id));
   for (const t of migrated.tables.tracks ?? []) {
@@ -56,7 +68,7 @@ export async function parseBackup(file: Blob, signal?: AbortSignal): Promise<Par
     const shown = missing.slice(0, 3).join(', ');
     throw new BackupError(`The backup is incomplete: ${missing.length} file(s) are missing (${shown}${missing.length > 3 ? ', ...' : ''}).`);
   }
-  return { file, raw: migrated, manifest: v.manifest, entries, warnings };
+  return { file, raw: migrated, manifest: migrated.manifest, entries, warnings };
 }
 
 export type Mode = 'merge' | 'replace';
@@ -136,7 +148,11 @@ const retype = (b: Blob | undefined, type?: string) => (b && type ? b.slice(0, b
 function buildRow(t: TableName, r: any, blobs: Map<string, Blob>): any {
   const n = now();
   switch (t) {
-    case 'pages': return { title: 'Untitled', content: [], ...r, createdAt: r.createdAt ?? r.updatedAt ?? n, updatedAt: r.updatedAt ?? r.createdAt ?? n } satisfies Record<string, unknown>;
+    case 'islands': return {
+      name: 'Island', kind: 'language', themeId: 'german', seed: 1, buildingName: 'Bibliothek', archived: false, order: 0, ...r,
+      createdAt: r.createdAt ?? r.updatedAt ?? n, updatedAt: r.updatedAt ?? r.createdAt ?? n,
+    };
+    case 'pages': return { title: 'Untitled', content: [], islandId: DEFAULT_ISLAND_ID, parentId: null, order: 0, ...r, createdAt: r.createdAt ?? r.updatedAt ?? n, updatedAt: r.updatedAt ?? r.createdAt ?? n } satisfies Record<string, unknown>;
     case 'files': {
       const row: FileRow = { id: r.id, name: r.name ?? 'file', type: r.type ?? '', blob: retype(blobs.get(filePath(r.id)), r.type)! };
       return row;
@@ -152,9 +168,11 @@ function buildRow(t: TableName, r: any, blobs: Map<string, Blob>): any {
       return row;
     }
     case 'player': return { id: 'state', currentId: r.currentId ?? null, volume: r.volume ?? PLAYER.defaultVolume, position: r.position ?? 0 };
-    case 'vocab': return { type: 'other', meaning: '', notes: '', tags: [], examples: [], suspended: false, ...r, createdAt: r.createdAt ?? r.updatedAt ?? n, updatedAt: r.updatedAt ?? r.createdAt ?? n };
-    case 'cards': return { state: 'new', due: n, suspended: false, ...r, createdAt: r.createdAt ?? n } satisfies Partial<CardRow>;
+    case 'vocab': return { islandId: DEFAULT_ISLAND_ID, type: 'other', meaning: '', notes: '', tags: [], examples: [], suspended: false, ...r, createdAt: r.createdAt ?? r.updatedAt ?? n, updatedAt: r.updatedAt ?? r.createdAt ?? n };
+    case 'cards': return { islandId: DEFAULT_ISLAND_ID, state: 'new', due: n, suspended: false, ...r, createdAt: r.createdAt ?? n } satisfies Partial<CardRow>;
     case 'settings': return normalizeSettings({ ...r, id: 'main' });
+    case 'reviews':
+    case 'studyLog': return { islandId: DEFAULT_ISLAND_ID, ...r };
     default: return r;
   }
 }
@@ -198,11 +216,13 @@ export async function runImport(p: ParsedBackup, mode: Mode, o: ImportOptions = 
 
   await db.transaction('rw', all, async () => {
     if (mode === 'replace') {
-      const keep = (await db.settings.get('main'))?.lastBackupAt;
+      const cur = await db.settings.get('main');
+      const keep = { lastBackupAt: cur?.lastBackupAt, activeIslandId: cur?.activeIslandId };
       await Promise.all(all.map((t) => t.clear()));
       for (const t of TABLE_NAMES) {
         let rows = (toWrite[t] ?? []).map((r) => buildRow(t, r, blobs));
-        if (t === 'settings' && keep !== undefined) rows = [{ ...(rows[0] ?? normalizeSettings(undefined)), lastBackupAt: keep }];
+        // This device's own values survive a restore.
+        if (t === 'settings' && (keep.lastBackupAt !== undefined || keep.activeIslandId)) rows = [normalizeSettings({ ...(rows[0] ?? {}), ...keep })];
         if (rows.length) await table(t).bulkAdd(rows);
         result[t].added = rows.length;
         result[t].skipped = (p.raw.tables[t] ?? []).length - rows.length;

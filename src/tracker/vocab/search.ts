@@ -21,7 +21,7 @@ const haystacks = new WeakMap<VocabRow, string>();
 function haystack(v: VocabRow) {
   let h = haystacks.get(v);
   if (h === undefined) {
-    h = fold([v.article ?? '', v.lemma, v.plural ?? '', v.meaning, v.notes, v.tags.join(' '), v.examples.map((e) => e.de + ' ' + (e.tr ?? '')).join(' ')].join(' '));
+    h = fold([v.article ?? '', v.lemma, v.reading ?? '', v.plural ?? '', v.meaning, v.notes, v.tags.join(' '), v.examples.map((e) => e.de + ' ' + (e.tr ?? '')).join(' ')].join(' '));
     haystacks.set(v, h);
   }
   return h;

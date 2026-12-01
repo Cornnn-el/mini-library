@@ -3,6 +3,7 @@ import type { CardRow, VocabRow } from '../../db/db';
 import { deriveStatus, desiredCards, hasCloze, planCardSync } from './cards';
 
 const base: VocabRow = {
+  islandId: 'i',
   id: 'v1', lemma: 'Tisch', type: 'noun', article: 'der', meaning: 'table', notes: '', tags: [], examples: [],
   suspended: false, createdAt: 1, updatedAt: 1,
 };
@@ -34,7 +35,7 @@ describe('desiredCards', () => {
 });
 
 describe('planCardSync', () => {
-  const card = (key: string): CardRow => ({ id: 'c-' + key, vocabId: 'v1', key, kind: 'recognition', state: 'review', due: 0, suspended: false, createdAt: 0 });
+  const card = (key: string): CardRow => ({ id: 'c-' + key, islandId: 'i', vocabId: 'v1', key, kind: 'recognition', state: 'review', due: 0, suspended: false, createdAt: 0 });
   it('adds missing cards, removes stale ones, keeps the rest untouched', () => {
     const plan = planCardSync([card('recognition'), card('cloze:0')], desiredCards({ ...base, examples: [] }));
     expect(plan.add.map((c) => c.key)).toEqual(['production', 'article']);

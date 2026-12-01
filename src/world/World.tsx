@@ -9,9 +9,12 @@ import { Player } from './Player';
 import { Sky } from './Sky';
 import { SpawnCircle } from './SpawnCircle';
 import { Street } from './Street';
+import { useWorldTheme } from './useWorldTheme';
 
 export function World() {
   const mode = useApp((s) => s.mode);
+  const { theme } = useWorldTheme();
+  const L = theme.light;
 
   useEffect(
     () => bindWorldInput(() => { if (useApp.getState().nearDoor) void useApp.getState().enterLibrary(); }),
@@ -29,11 +32,11 @@ export function World() {
         camera={{ fov: CAMERA.fov, near: 0.1, far: 200, position: [0, 4, 19] }}
       >
         <Sky />
-        <hemisphereLight args={[LIGHT.hemiSky, LIGHT.hemiGround, LIGHT.hemi]} />
+        <hemisphereLight color={L.hemiSky} groundColor={L.hemiGround} intensity={L.hemi} />
         <directionalLight
-          color={LIGHT.sun}
-          intensity={LIGHT.sunIntensity}
-          position={[...LIGHT.sunPos]}
+          color={L.sun}
+          intensity={L.sunIntensity}
+          position={L.sunPos}
           castShadow
           shadow-mapSize={[LIGHT.shadowMap, LIGHT.shadowMap]}
           shadow-camera-left={-30}

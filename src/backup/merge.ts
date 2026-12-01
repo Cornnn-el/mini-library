@@ -4,7 +4,7 @@ export type Decision = 'add' | 'update' | 'skip';
 
 /**
  * Merge rule for ONE incoming record. Never deletes. Same id:
- *  - pages, vocab: newer updatedAt wins (tie keeps existing)
+ *  - islands, pages, vocab: newer updatedAt wins (tie keeps existing)
  *  - cards: the more recently reviewed one wins (its schedule is the newer truth)
  *  - reviews: append-only, existing is kept
  *  - tracks: existing is kept, except it gets its missing audio back
@@ -13,6 +13,7 @@ export type Decision = 'add' | 'update' | 'skip';
 export function decideMerge(table: TableName, existing: any, incoming: any): Decision {
   if (!existing) return 'add';
   switch (table) {
+    case 'islands':
     case 'pages':
     case 'vocab':
       return (incoming.updatedAt ?? 0) > (existing.updatedAt ?? 0) ? 'update' : 'skip';

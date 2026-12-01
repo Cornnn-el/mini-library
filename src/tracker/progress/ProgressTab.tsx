@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useActiveIsland, useIslands } from '../../islands/store';
 import { ActivityChart } from './ActivityChart';
 import { Heatmap } from './Heatmap';
 import { StudyLogPanel } from './StudyLogPanel';
@@ -10,15 +11,17 @@ import './progress.css';
 
 export default function ProgressTab({ onPractice }: { onPractice: (vocabIds: string[]) => void }) {
   const [d, setD] = useState<ProgressData | null>(null);
-  const reload = useCallback(() => { void loadProgress().then(setD); }, []);
+  const [all, setAll] = useState(false);
+  const island = useActiveIsland();
+  const islandCount = useIslands((s) => s.islands.filter((i) => !i.archived).length);
+  const islandId = island?.id ?? '';
+  const reload = useCallback(() => { void loadProgress({ islandId, all }).then(setD); }, [islandId, all]);
   useEffect(reload, [reload]);
 
   // Active day = at least one review or one log entry, on the same study day (04:00 rollover) as the Review tab.
   const streak = useMemo(() => {
     if (!d) return null;
-    const active = new Set(d.activity.keys());
-    d.log.forEach((r) => active.add(r.date));
-    return computeStreak(active, d.today);
+    return computeStreak(d.streakDays, d.today);
   }, [d]);
 
   if (!d || !streak) return <p className="help pad">Loading…</p>;
@@ -31,16 +34,22 @@ export default function ProgressTab({ onPractice }: { onPractice: (vocabIds: str
 
   return (
     <section className="pg" aria-label="Progress">
+      {islandCount > 1 && (
+        <div className="pg-scope" role="group" aria-label="Progress scope">
+          <button type="button" className={'btn small' + (!all ? ' primary' : '')} aria-pressed={!all} onClick={() => setAll(false)}>{island?.name ?? 'This island'}</button>
+          <button type="button" className={'btn small' + (all ? ' primary' : '')} aria-pressed={all} onClick={() => setAll(true)}>All islands</button>
+        </div>
+      )}
       <ul className="pg-tiles">
         <li className="tile"><b>{streak.current}</b><span>day streak</span><small>Best: {streak.longest}</small></li>
         <li className="tile"><b>{todayStat?.reviews ?? 0}</b><span>reviews today</span><small>Goal {d.settings.dailyGoal}{todayMin ? ` · ${todayMin} min logged` : ''}</small></li>
         <li className="tile"><b>{weekReviews}</b><span>reviews, last 7 days</span><small>{weekDays} active day{weekDays === 1 ? '' : 's'}</small></li>
       </ul>
-      <p className="help pg-note">A day runs from {rollover} to {rollover}, the same as in Review, so a late-night session counts for one day.</p>
+      <p className="help pg-note">A day runs from {rollover} to {rollover}, the same as in Review, so a late-night session counts for one day. The streak counts every island; charts, heatmap, weak words and log follow the scope above.</p>
       <div className="pg-card"><ActivityChart activity={d.activity} today={d.today} goal={d.settings.dailyGoal} /></div>
       <div className="pg-card"><Heatmap activity={d.activity} log={d.log} today={d.today} /></div>
       <WeakWords words={d.weak} onPractice={onPractice} />
-      <StudyLogPanel log={d.log} today={d.today} onChange={reload} />
+      <StudyLogPanel key={islandId} log={d.log} today={d.today} onChange={reload} />
     </section>
   );
 }

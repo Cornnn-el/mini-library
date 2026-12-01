@@ -25,7 +25,8 @@ function toJson(t: TableName, r: any, includeMusic: boolean): any {
       const { audio, cover, audioMissing, ...rest } = r as TrackRow;
       return { ...rest, hasAudio: includeMusic && !audioMissing, hasCover: true, audioType: audio.type, coverType: cover.type };
     }
-    case 'settings': { const { lastBackupAt, ...rest } = r; return rest; }
+    // lastBackupAt and activeIslandId describe this device, not the data.
+    case 'settings': { const { lastBackupAt, activeIslandId, ...rest } = r; return rest; }
     default: return r;
   }
 }

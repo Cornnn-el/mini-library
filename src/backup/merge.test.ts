@@ -14,6 +14,10 @@ describe('decideMerge', () => {
     expect(decideMerge('reviews', { id: 'r' }, { id: 'r', rating: 1 })).toBe('skip');
     expect(decideMerge('reviews', undefined, { id: 'r' })).toBe('add');
   });
+  it('islands: the newer updatedAt wins, like notes', () => {
+    expect(decideMerge('islands', { id: 'i', updatedAt: 5 }, { id: 'i', updatedAt: 9 })).toBe('update');
+    expect(decideMerge('islands', { id: 'i', updatedAt: 9 }, { id: 'i', updatedAt: 0 })).toBe('skip');
+  });
   it('tables without updatedAt keep the existing record', () => {
     for (const t of ['studyLog', 'settings', 'player', 'files'] as const) expect(decideMerge(t, { id: 'x' }, { id: 'x', v: 2 })).toBe('skip');
   });

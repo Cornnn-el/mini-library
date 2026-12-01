@@ -86,3 +86,15 @@ Library top bar has tabs: **Notes** (page list + editor, as before), **Vocab**, 
 - **Delete all data** needs typing `DELETE` and offers a backup first.
 - After an import or delete the app reloads on your click, so every screen shows the new data.
 - `npm test` runs the unit and round-trip tests (vitest + fake-indexeddb, dev-only).
+
+## Phase 7A: Islands and nested pages
+
+An **island** is one study world: its own pages, words or cards, review history and study log. Music, files and the review settings are shared. The first island, "German", is made automatically from everything you had before (Dexie version 4 upgrade; nothing is lost or rewritten).
+
+- **Language packs** (`src/languages/`): the German pack is exactly the old behavior (articles with colors, plural, verb forms, cases, register, umlaut bar, article cards, de-DE speech). Other languages use a generic pack: no articles or cases, optional reading field, recognition, production and fill-the-gap cards, speech through the browser voice for that language (only if the device has one), an accent row for Spanish, French, Italian and Portuguese. A **topic** island shows the tab as "Cards" with Front and Back, tags, notes, a picture and examples; its cards are front to back, back to front (self-rated) and fill the gap. Review scheduling (FSRS), statistics and backup know nothing about languages.
+- **Themes** (`src/themes/`): three config-only themes (German sunset, Japan pink dawn, Mediterranean noon). The open island's theme sets the sky, fog, lights, ground tint, house and roof colors and the library sign. Switching changes the street without a reload. Different street layouts, docks and a 3D map are future work.
+- **Nested pages**: the sidebar is a tree. Every action (rename, add subpage, move up or down, move to…, change icon, delete) is in a per-row menu, so the keyboard alone is enough. Drag and drop is not included. Deleting a page with subpages shows how many pages go and removes the pictures only they used.
+- **Where small UI state lives**: expanded pages and the last opened page are kept per island in `localStorage` (`ml:tree:<islandId>`, `ml:lastPage:<islandId>`). They are conveniences only, so they are not part of a backup.
+- **Daily limits are per island.** Today's new-card and review counts are read from the review log with the index `[islandId+ts]`, so each island has its own limit and the numbers in Settings are the default for all of them.
+- **Progress**: the streak counts every island. Charts, heatmap, weak words and the study log follow the "This island / All islands" switch.
+- **Backup format 2** adds the islands table. A format 1 backup still imports: all its data lands on the German island. Merging: islands are matched by id and the one with the newer `updatedAt` wins; an old backup's German island has `updatedAt` 0, so your current German island is never overwritten and never duplicated, and no rows are lost.

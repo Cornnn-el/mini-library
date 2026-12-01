@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { StudyLogRow } from '../../db/db';
+import { activeIslandId } from '../../islands/store';
 import { ConfirmDialog } from '../shared/Dialog';
 import { GermanField } from '../shared/GermanField';
 import { addLog, deleteLog } from './repo';
@@ -14,7 +15,7 @@ export function StudyLogPanel({ log, today, onChange }: { log: StudyLogRow[]; to
   const set = (p: Partial<LogForm>) => setF((x) => ({ ...x, ...p }));
 
   const submit = async () => {
-    const r = validateLog(f, today, crypto.randomUUID());
+    const r = validateLog(f, today, crypto.randomUUID(), activeIslandId());
     setErrors(r.errors);
     if (!r.row) return;
     await addLog(r.row);
@@ -33,8 +34,8 @@ export function StudyLogPanel({ log, today, onChange }: { log: StudyLogRow[]; to
           <label className="sel"><span className="lbl">Minutes</span><input className="num" type="number" min={1} max={1440} value={f.minutes} onChange={(e) => set({ minutes: e.target.value })} /></label>
           <label className="sel"><span className="lbl">Category</span>
             <select value={f.category} onChange={(e) => set({ category: e.target.value })}><option value="">Not set</option>{LOG_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
-          <GermanField label="Resource (book, app, class)" value={f.resource} onChange={(v) => set({ resource: v })} />
-          <GermanField label="Note" value={f.note} onChange={(v) => set({ note: v })} />
+          <GermanField label="Resource (book, app, class)" lang="en" value={f.resource} onChange={(v) => set({ resource: v })} />
+          <GermanField label="Note" lang="en" value={f.note} onChange={(v) => set({ note: v })} />
         </div>
         <button type="submit" className="btn primary">Add to log</button>
       </form>

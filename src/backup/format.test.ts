@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_ISLAND_ID } from '../islands/model';
 import {
   APP_NAME, FORMAT_VERSION, TABLE_NAMES, buildManifest, fileIdFromPath, filePath, jsonPath, migrateBackup, parseBlobPath,
   trackAudioPath, trackCoverPath, validateManifest, type RawBackup,
@@ -10,7 +11,7 @@ describe('manifest', () => {
   it('builds with app name, versions, timestamp, counts and the music flag', () => {
     const m = buildManifest({ dexieVersion: 3, now: new Date('2026-03-10T10:00:00Z'), counts: { ...counts, vocab: 4 }, includesMusic: false });
     expect(m).toEqual({ app: APP_NAME, formatVersion: FORMAT_VERSION, dexieVersion: 3, exportedAt: '2026-03-10T10:00:00.000Z', counts: { ...counts, vocab: 4 }, includesMusic: false });
-    expect(FORMAT_VERSION).toBe(1);
+    expect(FORMAT_VERSION).toBe(2);
   });
   it('validates a good manifest', () => {
     const m = buildManifest({ dexieVersion: 3, now: new Date(), counts, includesMusic: true });
@@ -57,6 +58,34 @@ describe('migrateBackup (hook)', () => {
   });
   it('fails clearly if a step is missing', () => {
     expect(() => migrateBackup(raw(), 1, 2, {})).toThrow(/no migration/i);
+  });
+});
+
+describe('built-in v1 -> v2 migration (islands)', () => {
+  const v1 = (): RawBackup => ({
+    manifest: { ...buildManifest({ dexieVersion: 3, now: new Date('2026-03-10T10:00:00Z'), counts, includesMusic: false }), formatVersion: 1 },
+    tables: {
+      pages: [{ id: 'late', title: 'L', content: [], createdAt: 30, updatedAt: 31 }, { id: 'early', title: 'E', content: [], createdAt: 10, updatedAt: 11 }],
+      vocab: [{ id: 'v', lemma: 'x' }], cards: [{ id: 'c', vocabId: 'v' }], reviews: [{ id: 'r' }], studyLog: [{ id: 's', date: '2026-01-01' }],
+      tracks: [{ id: 't' }], files: [{ id: 'f' }],
+    },
+  });
+  it('puts every island-scoped row on the default German island and gives pages a place in the tree', () => {
+    const out = migrateBackup(v1(), 1, 2);
+    for (const t of ['vocab', 'cards', 'reviews', 'studyLog'] as const) expect(out.tables[t]![0].islandId, t).toBe(DEFAULT_ISLAND_ID);
+    expect(out.tables.pages!.map((p) => [p.id, p.islandId, p.parentId, p.order])).toEqual([['late', DEFAULT_ISLAND_ID, null, 1], ['early', DEFAULT_ISLAND_ID, null, 0]]);
+    expect(out.tables.tracks![0]).toEqual({ id: 't' });
+    expect(out.tables.files![0]).toEqual({ id: 'f' });
+  });
+  it('adds the German island with updatedAt 0, so it never overrides an island the app already has', () => {
+    const out = migrateBackup(v1(), 1, 2);
+    expect(out.tables.islands).toHaveLength(1);
+    expect(out.tables.islands![0]).toMatchObject({ id: DEFAULT_ISLAND_ID, name: 'German', languageCode: 'de', themeId: 'german', buildingName: 'Bibliothek', updatedAt: 0, createdAt: Date.parse('2026-03-10T10:00:00Z') });
+  });
+  it('updates the manifest version', () => expect(migrateBackup(v1(), 1, 2).manifest.formatVersion).toBe(2));
+  it('keeps rows that already have an island', () => {
+    const b = v1(); b.tables.vocab = [{ id: 'v', islandId: 'other' }];
+    expect(migrateBackup(b, 1, 2).tables.vocab![0].islandId).toBe('other');
   });
 });
 

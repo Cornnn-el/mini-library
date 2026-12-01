@@ -1,4 +1,5 @@
 import { useId, useRef, type ReactNode } from 'react';
+import { usePack } from '../../islands/store';
 import { altChar, insertText, UMLAUTS } from './umlaut';
 
 interface Props {
@@ -18,8 +19,17 @@ interface Props {
   onEnter?: (e: React.KeyboardEvent) => void;
 }
 
-/** Text input for German: umlaut buttons under it, Alt+a/o/u/s shortcuts, no auto-conversion. */
+/**
+ * Text input for the open island's language. German: umlaut buttons and Alt+a/o/u/s. Spanish, French, Italian,
+ * Portuguese: an accent row. Other languages and topics: no helper row. Fields tagged with another `lang`
+ * (translations) get the German row only on a German island, as before.
+ * No auto-conversion in any case.
+ */
 export function GermanField(p: Props) {
+  const pack = usePack();
+  const own = p.lang === undefined; // a field in the island's own language
+  const helper = pack.helpers.kind === 'umlaut' ? pack.helpers : own ? pack.helpers : { kind: 'none' as const };
+  const chars = helper.kind === 'umlaut' ? [...UMLAUTS] : helper.kind === 'accents' ? helper.chars : [];
   const id = useId();
   const local = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
 
@@ -40,7 +50,7 @@ export function GermanField(p: Props) {
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.altKey && !e.ctrlKey && !e.metaKey) {
+    if (helper.kind === 'umlaut' && e.altKey && !e.ctrlKey && !e.metaKey) {
       const ch = altChar(e.code, e.shiftKey);
       if (ch) { e.preventDefault(); apply(ch); return; }
     }
@@ -49,24 +59,24 @@ export function GermanField(p: Props) {
 
   const common = {
     id, ref: setRef as React.Ref<never>, value: p.value, placeholder: p.placeholder, required: p.required,
-    lang: p.lang ?? 'de', spellCheck: false, autoComplete: 'off', onKeyDown,
+    lang: p.lang ?? (pack.code || undefined), spellCheck: false, autoComplete: 'off', onKeyDown,
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => p.onChange(e.target.value),
-    'aria-keyshortcuts': 'Alt+A Alt+O Alt+U Alt+S',
+    'aria-keyshortcuts': helper.kind === 'umlaut' ? 'Alt+A Alt+O Alt+U Alt+S' : undefined,
   };
 
   return (
     <div className={'gf ' + (p.className ?? '')}>
       <div className="gf-head">
         <label htmlFor={id} className={p.hideLabel ? 'sr-only' : 'lbl'}>{p.label}</label>
-      <div className="umbar" role="group" aria-label="Special German letters">
-        {UMLAUTS.map((u) => (
-          <button key={u} type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => apply(u)} aria-label={`Insert ${u}`}>{u}</button>
-        ))}
-        {p.cloze && (
-          <button type="button" tabIndex={-1} className="cloze-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => apply('', true)}
-            title="Select the word to hide, then press this" aria-label="Hide selected word (cloze)">{'{{ }}'}</button>
-        )}
-      </div>
+        {(chars.length > 0 || p.cloze) && <div className="umbar" role="group" aria-label={pack.helperLabel || 'Text helpers'}>
+          {chars.map((u) => (
+            <button key={u} type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => apply(u)} aria-label={`Insert ${u}`}>{u}</button>
+          ))}
+          {p.cloze && (
+            <button type="button" tabIndex={-1} className="cloze-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => apply('', true)}
+              title="Select the word to hide, then press this" aria-label="Hide selected word (cloze)">{'{{ }}'}</button>
+          )}
+        </div>}
       </div>
       {p.multiline ? <textarea {...common} rows={2} /> : <input {...common} type="text" list={p.list} />}
     </div>

@@ -52,7 +52,7 @@ export function useSession(source: Source, settings: SettingsRow) {
     if (!card) return;
     const now = Date.now();
     const review: ReviewRow = {
-      id: crypto.randomUUID(), cardId: card.id, vocabId: card.vocabId, ts: now, rating,
+      id: crypto.randomUUID(), islandId: card.islandId, cardId: card.id, vocabId: card.vocabId, ts: now, rating,
       mode: scheduled ? 'scheduled' : 'free', ms: Math.min(REVIEW.maxCardMs, now - shownAt.current),
       correct: correct ?? rating >= 3, prevState: card.state,
     };
