@@ -20,6 +20,17 @@ export const BOUNDS = { minX: -10, maxX: 10, minZ: -30, maxZ: 16 };
 export const KIT_SCALE = 1.0;
 /** Last-resort clamp; walls and water keep the player far inside it. */
 export const SAFE_BOUNDS = 130;
+/** First-person view. The character is not scaled by KIT_SCALE, so these are plain meters. */
+export const FP_EYE_HEIGHT = 1.5;
+export const FP_FOV = 70;
+export const FP_NEAR = 0.05;
+/** Eye sits this far in front of the body center. Less than PLAYER_RADIUS so the eye stays clear of walls. */
+export const FP_FORWARD = 0.12;
+export const FP_MAX_PITCH_DEG = 80;
+/** Seconds to ease between third and first person. */
+export const VIEW_BLEND_SECONDS = 0.25;
+/** Third person: most the camera may tilt up (degrees above the wanted pitch) to get around a wall. */
+export const CAMERA_MAX_RAISE_DEG = 55;
 /** The camera never gets closer to the player than this just to dodge a wall (it tilts up instead). */
 export const CAMERA_MIN_CLEAR = 2.2;
 

@@ -123,3 +123,20 @@ The single straight street is replaced by a small branching German old town buil
 4. Try to leave the island on every side. Walls, hedges, quay walls and pier rails stop you.
 5. Orbit the camera next to a house: it moves closer or tilts up, never into the wall.
 6. Switch island to a Japanese or Spanish island: the same town recolors without a reload; the library sign shows the island's building name.
+
+## Phase 8B: first-person view and a steadier third-person camera
+
+**First person.** Press `V`, or use the small button at the bottom-left of the town view, to switch between third and first person. The choice is stored in the browser (`localStorage`, key `mini-library.viewMode`), so it survives reloads, island switching and entering or leaving the library. It is deliberately not part of backups.
+
+- The eye sits 1.5 m above the ground (`FP_EYE_HEIGHT`), 0.12 m ahead of the body centre (`FP_FORWARD`), with a 70° field of view and a 0.05 near plane. The character model is not subject to `KIT_SCALE`.
+- Drag with the mouse to look. Pitch is clamped to ±80° (`FP_MAX_PITCH_DEG`). There is no pointer lock, and the mouse wheel does nothing in first person.
+- WASD moves relative to the view direction. The body turns to face the view direction, so strafing with A or D does not turn it. Shift runs. Collision, the 0.45 m player radius, the "Press E" prompt and the island boundaries are unchanged.
+- The body is not drawn, but its materials keep casting a shadow: their `colorWrite` and `depthWrite` are switched off while the shadow pass still sees the meshes. The walk animation keeps running.
+- Switching modes eases over 0.25 s (`VIEW_BLEND_SECONDS`): the orbit distance collapses into the head and the field of view eases. With `prefers-reduced-motion` the switch is instant.
+- Leaving the library puts the player in front of the door, facing south, in whichever mode was active.
+
+All the pure maths (look direction, movement vector, pitch clamp, body facing, eye position, blend stepping) lives in `src/world/firstPerson.ts`; persistence lives in `src/world/viewMode.ts`.
+
+**Third-person camera.** When a wall or arch is in the way the camera now (1) moves closer, down to `CAMERA_MIN_CLEAR`, then (2) tilts up by at most `CAMERA_MAX_RAISE_DEG` (55° in total), and (3) if that is still not enough, stays at the closest clear point on the best tilt tried instead of going top-down. Every correction is smoothed (`stepCamera`: quick when moving in, slower when moving out, and a separate rate for pitch), and a final clamp guarantees the smoothed pose is never inside a collider.
+
+The `F2` debug overlay moved from the left to the right edge (below the vinyl player) to make room for the new button.

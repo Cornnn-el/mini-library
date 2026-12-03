@@ -21,5 +21,5 @@ export function Disc({ palette, seed, coverUrl, playing }: Props) {
     return () => { dead = true; };
   }, [palette, seed, coverUrl]);
 
-  return <canvas ref={canvas} className="disc" width={512} height={512} aria-hidden="true" />;
+  return <canvas ref={canvas} className="vinyl-disc" width={512} height={512} aria-hidden="true" />;
 }

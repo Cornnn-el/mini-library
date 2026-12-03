@@ -8,11 +8,12 @@ const isTyping = (t: EventTarget | null) =>
 export const clearKeys = () => { for (const k in keys) keys[k] = false; };
 
 /** Own tiny key tracker (drei KeyboardControls would preventDefault typing keys). */
-export function bindWorldInput(onInteract: () => void) {
+export function bindWorldInput(onInteract: () => void, onToggleView: () => void = () => { }) {
   const down = (e: KeyboardEvent) => {
     if (useApp.getState().mode !== 'world' || isTyping(e.target)) return;
     keys[e.code] = true;
     if (e.code === 'KeyE' && !e.repeat) onInteract();
+    if (e.code === 'KeyV' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) onToggleView();
   };
   const up = (e: KeyboardEvent) => { keys[e.code] = false; };
   addEventListener('keydown', down);

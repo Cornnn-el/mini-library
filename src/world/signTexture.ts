@@ -7,6 +7,7 @@ export function useSignTexture(text: string, color: string) {
     const c = document.createElement('canvas');
     c.width = 512; c.height = 112;
     const t = new CanvasTexture(c);
+    t.flipY = false;
     t.colorSpace = SRGBColorSpace;
     return t;
   }, []);
@@ -22,7 +23,7 @@ export function useSignTexture(text: string, color: string) {
       tex.needsUpdate = true;
     };
     draw();
-    document.fonts?.load('700 58px Alegreya').then(draw).catch(() => {});
+    document.fonts?.load('700 58px Alegreya').then(draw).catch(() => { });
     return () => tex.dispose();
   }, [tex, text, color]);
   return tex;

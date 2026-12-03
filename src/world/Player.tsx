@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useAnimations, useGLTF } from '@react-three/drei';
-import { Group, MathUtils, Mesh, Vector3, type AnimationAction } from 'three';
+import { Group, MathUtils, Mesh, Vector3, type AnimationAction, type Material } from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   ANIM_FADE, CHAR_SCALE, ENTER_RADIUS, MODEL_URL, PLAYER_RADIUS, RUN_MULT, SMOOTH_ANGLE_DEG, SMOOTH_CHARACTER,
@@ -9,11 +9,13 @@ import {
 } from '../config';
 import { useApp } from '../store/app';
 import { active } from './active';
+import { bodyFacing, moveVector } from './firstPerson';
 import { keys } from './input';
 import { ModelBoundary } from './ModelBoundary';
-import { motion, playerPos, view } from './shared';
+import { fp, motion, playerPos, view } from './shared';
 
 const dir = new Vector3(); // reused every frame
+const mvTmp = { x: 0, z: 0 };
 
 /**
  * The model's combined "Idle"/"Walk" clips only move the root. The real motion lives in
@@ -45,7 +47,23 @@ function Model() {
     });
   }, [names, gltf]);
 
+  // First person: the body is not drawn (no color, no depth) but still casts its shadow.
+  const hidden = useRef(false);
+  const mats = useMemo(() => {
+    const list: Material[] = [];
+    gltf.scene.traverse((o) => {
+      const m = (o as Mesh).material;
+      if (m) (Array.isArray(m) ? m : [m]).forEach((x) => list.push(x));
+    });
+    return list;
+  }, [gltf]);
+
   useFrame(() => {
+    const hide = fp.blend > 0.3;
+    if (hide !== hidden.current) {
+      hidden.current = hide;
+      mats.forEach((m) => { m.colorWrite = !hide; m.depthWrite = !hide; });
+    }
     const next = motion.moving ? 'walk' : 'idle';
     const speed = motion.running ? RUN_MULT : 1;
     if (next === 'walk') groups.walk.forEach((n) => { if (actions[n]) actions[n]!.timeScale = speed; });
@@ -70,7 +88,8 @@ export function Player() {
   const nonce = useApp((s) => s.spawnNonce);
   useEffect(() => {
     playerPos.set(active.spawn.x, 0, active.spawn.z); view.yaw = 0;
-    if (import.meta.env.DEV) { // test hook: jump somewhere without walking
+    if (import.meta.env.DEV) { // test hooks: jump somewhere without walking, inspect the body
+      (window as unknown as { __player: Group }).__player = group.current;
       (window as unknown as { __teleport: (x: number, z: number) => void }).__teleport = (x, z) => { group.current.position.set(x, 0, z); playerPos.set(x, 0, z); };
     }
   }, []);
@@ -81,7 +100,9 @@ export function Player() {
     group.current.position.set(active.exit.x, 0, active.exit.z);
     facing.current = active.exit.yaw; // faces away from the door
     group.current.rotation.y = active.exit.yaw;
-    view.yaw = 0; // camera looks back at the door from the lane
+    // third person: camera looks back at the door from the lane; first person: look south, away from it
+    view.yaw = useApp.getState().viewMode === 'first' ? active.exit.yaw + Math.PI : 0;
+    fp.pitch = 0;
     playerPos.copy(group.current.position);
   }, [nonce]);
 
@@ -94,7 +115,8 @@ export function Player() {
     const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
     const r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
     const { yaw } = view;
-    dir.set(-Math.sin(yaw) * f + Math.cos(yaw) * r, 0, -Math.cos(yaw) * f - Math.sin(yaw) * r);
+    const mv = moveVector(yaw, f, r, mvTmp);
+    dir.set(mv.x, 0, mv.z);
 
     const moving = world && dir.lengthSq() > 0;
     const running = !!(keys.ShiftLeft || keys.ShiftRight);
@@ -102,9 +124,14 @@ export function Player() {
       dir.normalize();
       const step = SPEED * (running ? RUN_MULT : 1) * dt;
       active.world.move(p, dir.x * step, dir.z * step, PLAYER_RADIUS);
-      let d = Math.atan2(dir.x, dir.z) - facing.current; // model faces +Z
+    }
+    // Third person: the body turns toward where it walks. First person: it always faces the view (strafing does not turn it).
+    const firstPerson = app.viewMode === 'first';
+    if (firstPerson || moving) {
+      const target = firstPerson ? bodyFacing(view.yaw) : Math.atan2(dir.x, dir.z); // model faces +Z
+      let d = target - facing.current;
       d = Math.atan2(Math.sin(d), Math.cos(d));
-      facing.current += d * Math.min(1, dt * TURN_RATE);
+      facing.current += d * Math.min(1, dt * TURN_RATE * (firstPerson ? 2 : 1));
       group.current.rotation.y = facing.current;
     }
     const b = active.bounds; // far safety clamp, never reached in the town

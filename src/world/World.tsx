@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { CAMERA, KIT_SCALE, LIGHT } from '../config';
+import { CAMERA, FP_NEAR, KIT_SCALE, LIGHT } from '../config';
 import { useApp } from '../store/app';
 import { active, setActive, streetActive, townActive } from './active';
 import { CameraRig } from './CameraRig';
@@ -59,7 +59,7 @@ export function World() {
   }, []);
 
   useEffect(
-    () => bindWorldInput(() => { if (useApp.getState().nearDoor) void useApp.getState().enterLibrary(); }),
+    () => bindWorldInput(() => { if (useApp.getState().nearDoor) void useApp.getState().enterLibrary(); }, () => useApp.getState().toggleViewMode()),
     [],
   );
   useEffect(() => { if (mode !== 'world') clearKeys(); }, [mode]);
@@ -74,7 +74,7 @@ export function World() {
         shadows="percentage"
         dpr={[1, 2]}
         frameloop={mode === 'library' ? 'never' : 'always'} // pause GPU work behind the library
-        camera={{ fov: CAMERA.fov, near: 0.1, far: 140, position: [active.spawn.x, 4, active.spawn.z + 7] }}
+        camera={{ fov: CAMERA.fov, near: FP_NEAR, far: 140, position: [active.spawn.x, 4, active.spawn.z + 7] }}
       >
         <Sky />
         <hemisphereLight color={L.hemiSky} groundColor={L.hemiGround} intensity={L.hemi} />

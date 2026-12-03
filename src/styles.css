@@ -157,8 +157,8 @@ input {
 
 .dbg {
   position: fixed;
-  left: 12px;
-  top: 12px;
+  right: 12px;
+  top: 140px;
   z-index: 50;
   pointer-events: none;
   font: 12px/1.4 ui-monospace, monospace;
@@ -173,4 +173,38 @@ input {
 .dbg-line {
   background: rgba(20, 20, 28, .85);
   padding: 3px 6px;
+}
+
+.view-btn {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 6px;
+  min-width: 150px;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  background: rgba(251, 244, 230, 0.78);
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.view-btn:hover {
+  background: rgba(251, 244, 230, 0.95);
+}
+
+.view-btn kbd {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: var(--sheet);
+  color: var(--ink);
+  font: 700 13px var(--font-body);
+  box-shadow: 0 1px 0 var(--ochre);
 }
