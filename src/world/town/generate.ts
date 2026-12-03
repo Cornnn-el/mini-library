@@ -1,0 +1,363 @@
+import type { BoxDef, Disc, LaneDef, SpecialDef, TownLayout } from '../layouts/types';
+import { CollisionWorld } from './collide';
+import { buildCurve, nearestOnCurve, pointAt, type Curve, type PointAt } from './lanes';
+import { KIT, backZ, frontZ } from './kitMeta';
+import { distToObb, makeObb, obbsOverlap, type Obb } from './obb';
+import { mulberry32 } from './rng';
+
+export interface Placed {
+  id: number; kit: string; x: number; y: number; z: number; rotY: number; scale: number; tag: string;
+  /** seeded palette picks; the theme resolves them (modulo its list length) */
+  wallVar: number; roofVar: number;
+}
+export interface Collider { obb: Obb; placed: Placed }
+export interface TownLane { def: LaneDef; curve: Curve; half: number }
+export interface Box { x: number; z: number; hx: number; hz: number; rotY: number; obb: Obb }
+export interface Town {
+  layout: TownLayout; scale: number;
+  placed: Placed[]; colliders: Collider[]; world: CollisionWorld;
+  lanes: TownLane[]; plaza: Disc; forecourts: Disc[];
+  island: [number, number][]; walkable: Box[]; reserve: Box[];
+  spawn: { x: number; z: number; yaw: number };
+  door: { x: number; z: number };
+  exit: { x: number; z: number; yaw: number };
+  /** scatter items that did not fit */
+  skipped: string[];
+}
+
+export const WALL_VARIANTS = 5;
+export const ROOF_VARIANTS = 3;
+const STEP = 0.1;
+const EXTRAS = [0, 0.1, 0.2, 0.35, 0.5, 0.7, 0.9];
+const CORRIDOR_TOL = 0.06;
+const MIN_CLEAR = 2.4;
+const DETACHED = ['house_fachwerk_a', 'house_fachwerk_b', 'house_fachwerk_c', 'house_stone_d', 'house_pastel_e', 'house_brick_f'];
+const ROW_BASES = [...DETACHED, 'house_cottage', 'house_arch'];
+const WALLS = ['stone_wall_section', 'hedge_section', 'fence_section'];
+const BUILDING_ROLES = new Set(['house', 'entrance', 'landmark']);
+const rad = (d: number) => (d * Math.PI) / 180;
+const width = (kit: string, k: number) => KIT[kit].fp[0] * k;
+
+export const isBuilding = (kit: string) => BUILDING_ROLES.has(KIT[kit].role);
+
+function polyInside(poly: [number, number][], x: number, z: number): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i], [xj, zj] = poly[j];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function distToEdges(poly: [number, number][], x: number, z: number): number {
+  let best = Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    const [ax, az] = poly[i], [bx, bz] = poly[(i + 1) % poly.length];
+    const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+    const u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+    best = Math.min(best, Math.hypot(x - ax - dx * u, z - az - dz * u));
+  }
+  return best;
+}
+export const insideIsland = (t: { island: [number, number][] }, x: number, z: number) => polyInside(t.island, x, z);
+
+/** Free width across the lane at arc length s: contiguous open run through the centre line, capped at the lane width. */
+export function laneClearAt(
+  blocked: (x: number, z: number) => boolean, curve: Curve, s: number, half: number, scratch: PointAt,
+): number {
+  const p = pointAt(curve, s, scratch);
+  if (blocked(p.x, p.z)) return 0;
+  const step = 0.1;
+  let left = 0, right = 0;
+  while (left < half + 0.3 && !blocked(p.x - p.nx * (left + step), p.z - p.nz * (left + step))) left += step;
+  while (right < half + 0.3 && !blocked(p.x + p.nx * (right + step), p.z + p.nz * (right + step))) right += step;
+  return left + right;
+}
+
+export function generateTown(layout: TownLayout, scale = 1): Town {
+  const k = scale;
+  const world = new CollisionWorld(4);
+  const placed: Placed[] = [];
+  const colliders: Collider[] = [];
+  const owner = new Map<Obb, Placed>();
+  const skipped: string[] = [];
+  const scratchHit: Obb[] = [];
+  const scratchPt: PointAt = { x: 0, z: 0, tx: 0, tz: 0, nx: 0, nz: 0 };
+
+  const island = layout.island.map(([x, z]) => [x * k, z * k] as [number, number]);
+  const plaza: Disc = { ...layout.plaza, x: layout.plaza.x * k, z: layout.plaza.z * k, r: layout.plaza.r * k };
+  const forecourts = layout.forecourts.map((d) => ({ ...d, x: d.x * k, z: d.z * k, r: d.r * k }));
+  const toBox = (b: BoxDef): Box => {
+    const rotY = rad(b.rotDeg ?? 0);
+    return { x: b.x * k, z: b.z * k, hx: b.hx * k, hz: b.hz * k, rotY, obb: makeObb({ cx: 0, cy: 1, cz: 0, sx: b.hx * 2 * k, sy: 2, sz: b.hz * 2 * k }, { x: b.x * k, y: 0, z: b.z * k, rotY, scale: 1 }) };
+  };
+  const reserve = layout.reserve.map(toBox);
+  const walkable = layout.walkable.map(toBox);
+  const lanes: TownLane[] = layout.lanes.map((def) => ({ def, curve: buildCurve({ points: def.points }, k), half: (def.width * k) / 2 }));
+
+  // corridor samples: houses and walls keep out of every lane
+  const cx: number[] = [], cz: number[] = [], ch: number[] = [];
+  for (const l of lanes) for (let s = 0; s <= l.curve.length; s += 0.4 * k) {
+    const p = pointAt(l.curve, s, scratchPt); cx.push(p.x); cz.push(p.z); ch.push(l.half);
+  }
+  const discs = [plaza, ...forecourts];
+
+  let nextId = 0;
+  const addPlaced = (kit: string, x: number, z: number, rotY: number, tag: string, y = 0, wallVar = 0, roofVar = 0): Placed => {
+    const p: Placed = { id: nextId++, kit, x, y, z, rotY, scale: k, tag, wallVar, roofVar };
+    placed.push(p);
+    for (const c of KIT[kit].cols) {
+      const obb = makeObb({ cx: c[0], cy: c[1], cz: c[2], sx: c[3], sy: c[4], sz: c[5] }, { x, y, z, rotY, scale: k });
+      world.add(obb); colliders.push({ obb, placed: p }); owner.set(obb, p);
+    }
+    return p;
+  };
+  const obbsFor = (kit: string, x: number, z: number, rotY: number): Obb[] =>
+    KIT[kit].cols.map((c) => makeObb({ cx: c[0], cy: c[1], cz: c[2], sx: c[3], sy: c[4], sz: c[5] }, { x, y: 0, z, rotY, scale: k }));
+
+  interface Check { corridor?: boolean; inside?: boolean; ignore?: Set<string> }
+  const isFree = (obbs: Obb[], chk: Check): boolean => {
+    for (const o of obbs) {
+      for (const r of reserve) if (obbsOverlap(o, r.obb)) return false;
+      const near = world.query(o.minX, o.minZ, o.maxX, o.maxZ, scratchHit);
+      for (let i = 0; i < near.length; i++) {
+        if (chk.ignore?.has(owner.get(near[i])?.tag ?? '')) continue;
+        if (obbsOverlap(o, near[i])) return false;
+      }
+      if (chk.corridor) {
+        for (let i = 0; i < cx.length; i++) {
+          const m = ch[i] + 1;
+          if (cx[i] < o.minX - m || cx[i] > o.maxX + m || cz[i] < o.minZ - m || cz[i] > o.maxZ + m) continue;
+          if (distToObb(o, cx[i], cz[i]) < ch[i] - CORRIDOR_TOL * k) return false;
+        }
+        for (const d of discs) if (distToObb(o, d.x, d.z) < d.r - CORRIDOR_TOL * k) return false;
+      }
+      if (chk.inside) {
+        const ex = o.hx, ez = o.hz;
+        for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          const x = o.cx + sx * ex * o.cos + sz * ez * o.sin, z = o.cz - sx * ex * o.sin + sz * ez * o.cos;
+          if (!polyInside(island, x, z) || distToEdges(island, x, z) < 0.6 * k) return false;
+        }
+      }
+    }
+    return true;
+  };
+
+  const rowRng = mulberry32(layout.seed);
+  const propRng = mulberry32(layout.seed + 101);
+  const edgeRng = mulberry32(layout.seed + 202);
+
+  // ---- 1. specials (authoritative) ----
+  const place = (s: SpecialDef, tag = s.tag ?? 'special') => {
+    const p = addPlaced(s.kit, s.x * k, s.z * k, rad(s.rotDeg), tag, s.y ?? 0, Math.floor(rowRng() * WALL_VARIANTS), Math.floor(rowRng() * ROOF_VARIANTS));
+    return p;
+  };
+  let library: Placed | undefined;
+  for (const s of layout.specials) { const p = place(s); if (s.tag === 'library') library = p; }
+
+  // ---- 2. house chains ----
+  const used = new Map<string, number>();
+  const pickBase = (pool: string[], prev: string): string => {
+    let best = '', bestUse = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const c = pool[Math.floor(rowRng() * pool.length)];
+      if (c === prev) continue;
+      const u = used.get(c) ?? 0;
+      if (u < bestUse) { best = c; bestUse = u; }
+    }
+    if (!best) best = pool.find((c) => c !== prev) ?? pool[0];
+    used.set(best, (used.get(best) ?? 0) + 1);
+    return best;
+  };
+
+  /**
+   * Walk along a curve and drop pieces edge to edge. A piece goes at the first arc length where it
+   * touches nothing, keeps out of the lanes, and (for houses) stays on the island.
+   */
+  const runChain = (
+    curve: Curve, s0: number, s1: number, side: 1 | -1, half: number,
+    next: (first: boolean, remaining: number, prevBase: string) => { kit: string; base: string; tag: string } | null,
+    mode: 'lane' | 'edge', chk: Check,
+  ) => {
+    let edge = s0, prevBase = '', first = true, prevWall = -1;
+    const out: Placed[] = [];
+    while (edge < s1 - 0.5 * k) {
+      let done: Placed | null = null;
+      for (let attempt = 0; attempt < 6 && !done; attempt++) {
+        const pick = next(first, s1 - edge, prevBase);
+        if (!pick) return out;
+        const w = width(pick.kit, k);
+        for (let c = edge + w / 2; c <= s1 - w / 2 + 1e-9 && !done; c += STEP * k) {
+          const pt = pointAt(curve, c, scratchPt);
+          const extras = mode === 'lane' ? EXTRAS : [0];
+          for (const e of extras) {
+            const lat = mode === 'lane' ? side * (half + frontZ(pick.kit) * k + e * k) : 0;
+            const rotY = mode === 'lane' ? Math.atan2(-side * pt.nx, -side * pt.nz) : Math.atan2(-pt.tz, pt.tx);
+            const x = pt.x + pt.nx * lat, z = pt.z + pt.nz * lat;
+            if (!isFree(obbsFor(pick.kit, x, z, rotY), chk)) continue;
+            let wv = Math.floor(rowRng() * WALL_VARIANTS);
+            if (wv === prevWall) wv = (wv + 1 + Math.floor(rowRng() * (WALL_VARIANTS - 1))) % WALL_VARIANTS;
+            prevWall = wv;
+            done = addPlaced(pick.kit, x, z, rotY, pick.tag, 0, wv, Math.floor(rowRng() * ROOF_VARIANTS));
+            edge = c + w / 2; prevBase = pick.base; first = false;
+            break;
+          }
+        }
+      }
+      if (!done) break;
+      out.push(done);
+    }
+    return out;
+  };
+
+  const houseNext = (first: boolean, remaining: number, prevBase: string) => {
+    let base = pickBase(ROW_BASES, prevBase);
+    const last = remaining - width(base + '_row', k) < 5.5 * k;
+    if (first || last) {
+      if (!DETACHED.includes(base)) base = pickBase(DETACHED, prevBase);
+      return { kit: base, base, tag: 'cap' };
+    }
+    return { kit: base + '_row', base, tag: 'row' };
+  };
+  const houseChk: Check = { corridor: true, inside: true };
+
+  // plaza ring first so lanes' rows fill in around it
+  const ring = buildCurve({ arc: { cx: plaza.x / k, cz: plaza.z / k, r: plaza.r / k, from: 0, to: 360 } }, k);
+  runChain(ring, 0, ring.length, -1, 0, houseNext, 'lane', houseChk);
+  for (const l of lanes) for (const side of [1, -1] as const) runChain(l.curve, 0, l.curve.length, side, l.half, houseNext, 'lane', houseChk);
+
+  // ---- 3. fillers close the gaps between houses and at lane ends ----
+  const fillNext = (_f: boolean, _r: number, prev: string) => {
+    const base = pickBase(WALLS, prev);
+    return { kit: base, base, tag: 'filler' };
+  };
+  for (const l of lanes) for (const side of [1, -1] as const) runChain(l.curve, 0, l.curve.length, side, l.half, fillNext, 'lane', houseChk);
+
+  // ---- 4. island boundary from visible walls, hedges, fences, quay walls, rocks, trees ----
+  const bIgnore = new Set(['edge']);
+  const area = island.reduce((a, [x, z], i) => { const [x2, z2] = island[(i + 1) % island.length]; return a + (x * z2 - x2 * z); }, 0);
+  void area;
+  for (let i = 0; i < island.length; i++) {
+    const a = island[i], b = island[(i + 1) % island.length];
+    const style = layout.island[(i + 1) % island.length][2] ?? 'wall';
+    const curve = buildCurve({ points: [[a[0] / k, a[1] / k], [b[0] / k, b[1] / k]] }, k);
+    const next = style === 'quay'
+      ? () => ({ kit: 'quay_wall_section', base: 'q', tag: 'edge' })
+      : (_f: boolean, _r: number, prev: string) => { const base = pickBaseEdge(prev); return { kit: base, base, tag: 'edge' }; };
+    runChain(curve, 0, curve.length, 1, 0, next, 'edge', { corridor: true, ignore: bIgnore });
+    // outside the wall: rocks and trees so the shore does not look bare
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), tx = dx / len, tz = dz / len;
+    let nx = tz, nz = -tx;
+    if (polyInside(island, (a[0] + b[0]) / 2 + nx * 0.5, (a[1] + b[1]) / 2 + nz * 0.5)) { nx = -nx; nz = -nz; }
+    if (style === 'wall') for (let s = 2 * k + edgeRng() * 3 * k; s < len - k; s += (6 + edgeRng() * 5) * k) {
+      const off = (1.6 + edgeRng() * 1.6) * k;
+      const kit = edgeRng() < 0.45 ? 'tree_pine' : 'tree_round';
+      addPlaced(kit, a[0] + tx * s + nx * off, a[1] + tz * s + nz * off, edgeRng() * 6.28, 'outer');
+    }
+    const rock = (s: number, off: number, kit: string) => addPlaced(kit, a[0] + tx * s + nx * off, a[1] + tz * s + nz * off, edgeRng() * 6.28, 'outer');
+    for (let s = 1.5 * k; s < len; s += (4 + edgeRng() * 5) * k) rock(s, (0.9 + edgeRng() * 0.6) * k, ['rock_a', 'rock_b', 'rock_c'][Math.floor(edgeRng() * 3)]);
+    addPlaced('rock_b', a[0], a[1], edgeRng() * 6.28, 'outer');
+  }
+  function pickBaseEdge(prev: string): string {
+    const c = WALLS.filter((w) => w !== prev);
+    return c[Math.floor(edgeRng() * c.length)];
+  }
+
+  // ---- 5. props ----
+  const blockedFn = (extra: Obb[]) => (x: number, z: number) => {
+    if (world.blockedAt(x, z, 0)) return true;
+    for (const o of extra) if (o.y0 < 1.8 && x >= o.minX && x <= o.maxX && z >= o.minZ && z <= o.maxZ && distToObb(o, x, z) === 0) return true;
+    return false;
+  };
+  /** Place a prop when it touches nothing and leaves every nearby lane at least MIN_CLEAR wide. */
+  const tryProp = (kit: string, x: number, z: number, rotY: number, tag: string, y = 0, inside = false): Placed | null => {
+    const obbs = obbsFor(kit, x, z, rotY);
+    if (!isFree(obbs, { ignore: new Set(['outer']), inside })) return null;
+    if (obbs.length) {
+      const blocked = blockedFn(obbs);
+      for (const l of lanes) {
+        const n = nearestOnCurve(l.curve, x, z);
+        if (n.dist > l.half + 2.5 * k) continue;
+        for (let s = n.s - 3 * k; s <= n.s + 3 * k; s += 0.4 * k) {
+          if (s < 0 || s > l.curve.length) continue;
+          if (laneClearAt(blocked, l.curve, s, l.half, scratchPt) < (MIN_CLEAR + 0.2) * k) return null;
+        }
+      }
+    }
+    return addPlaced(kit, x, z, rotY, tag, y, Math.floor(propRng() * WALL_VARIANTS), Math.floor(propRng() * ROOF_VARIANTS));
+  };
+
+  // lamp posts along the lanes, alternating sides
+  lanes.forEach((l, li) => {
+    let side: 1 | -1 = li % 2 ? 1 : -1;
+    for (let s = 5 * k; s < l.curve.length - 2 * k; s += layout.lampSpacing * k) {
+      const p = pointAt(l.curve, s, scratchPt);
+      const lat = side * (l.half - 0.3 * k);
+      tryProp('lamp_post_plain', p.x + p.nx * lat, p.z + p.nz * lat, 0, 'lamp');
+      side = (side * -1) as 1 | -1;
+    }
+  });
+
+  // scatter list from the layout
+  for (const s of layout.scatter) {
+    const p = tryProp(s.kit, s.x * k, s.z * k, rad(s.rotDeg), s.tag ?? 'scatter', s.y ?? 0, true);
+    if (!p) skipped.push(`${s.kit}@${s.x},${s.z}`);
+  }
+
+  // trees and bushes on the open grass, away from lanes and squares
+  {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const [x, z] of island) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    const open = (x: number, z: number, gap: number) => {
+      for (let i = 0; i < cx.length; i++) if (Math.hypot(cx[i] - x, cz[i] - z) < ch[i] + gap) return false;
+      for (const d of discs) if (Math.hypot(d.x - x, d.z - z) < d.r + gap) return false;
+      return true;
+    };
+    for (const [n, kits, gap] of [[layout.meadow.trees, ['tree_round', 'tree_pine'], 7], [layout.meadow.bushes, ['bush'], 5]] as const) {
+      let put = 0;
+      for (let tries = 0; put < n && tries < n * 30; tries++) {
+        const x = x0 + propRng() * (x1 - x0), z = z0 + propRng() * (z1 - z0);
+        if (!open(x, z, gap * k)) continue;
+        if (tryProp(kits[Math.floor(propRng() * kits.length)], x, z, propRng() * 6.28, 'meadow', 0, true)) put++;
+      }
+    }
+  }
+
+  // door-step props and facade attachments, house by house
+  const rnd = (v: number | [number, number]) => (typeof v === 'number' ? v : v[0] + propRng() * (v[1] - v[0]));
+  for (const h of [...placed]) {
+    if (h.tag !== 'row' && h.tag !== 'cap') continue;
+    const w = width(h.kit, k), fz = frontZ(h.kit) * k, cos = Math.cos(h.rotY), sin = Math.sin(h.rotY);
+    const world2 = (lx: number, lz: number): [number, number] => [h.x + lx * cos + lz * sin, h.z - lx * sin + lz * cos];
+    for (const r of layout.doorRules) {
+      if (r.minWidth && w < r.minWidth * k) continue;
+      if (propRng() > r.chance) continue;
+      const [x, z] = world2(rnd(r.x) * k, fz + r.out * k);
+      tryProp(r.kit, x, z, r.rot === 'along' ? h.rotY + Math.PI / 2 : h.rotY, 'doorstep');
+    }
+    for (const r of layout.attachRules) {
+      if (r.only && !h.kit.includes(r.only)) continue;
+      if (propRng() > r.chance) continue;
+      const lx = rnd(r.x);
+      if (Math.abs(lx) * k > w / 2 - 0.25 * k) continue;
+      const [x, z] = world2(lx * k, fz - 0.05 * k);
+      addPlaced(r.kit, x, z, h.rotY, 'attach', r.y * k);
+    }
+  }
+
+  // ---- 6. spawn, library door ----
+  let door = { x: layout.spawn.x * k, z: layout.spawn.z * k };
+  let exit = { x: door.x, z: door.z, yaw: Math.PI };
+  if (library) {
+    const m = KIT[library.kit].marker ?? [0, 0, 7];
+    const lc = Math.cos(library.rotY), ls = Math.sin(library.rotY);
+    door = { x: library.x + m[0] * k * lc + m[2] * k * ls, z: library.z - m[0] * k * ls + m[2] * k * lc };
+    exit = { x: door.x + ls * 2.2 * k, z: door.z + lc * 2.2 * k, yaw: library.rotY };
+  }
+
+  return {
+    layout, scale: k, placed, colliders, world, lanes, plaza, forecourts, island, walkable, reserve,
+    spawn: { x: layout.spawn.x * k, z: layout.spawn.z * k, yaw: Math.PI }, door, exit, skipped,
+  };
+}
+
+void backZ;

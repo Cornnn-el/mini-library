@@ -98,3 +98,28 @@ An **island** is one study world: its own pages, words or cards, review history 
 - **Daily limits are per island.** Today's new-card and review counts are read from the review log with the index `[islandId+ts]`, so each island has its own limit and the numbers in Settings are the default for all of them.
 - **Progress**: the streak counts every island. Charts, heatmap, weak words and the study log follow the "This island / All islands" switch.
 - **Backup format 2** adds the islands table. A format 1 backup still imports: all its data lands on the German island. Merging: islands are matched by id and the one with the newer `updatedAt` wins; an old backup's German island has `updatedAt` 0, so your current German island is never overwritten and never duplicated, and no rows are lost.
+
+## Phase 8A: the old town
+
+The single straight street is replaced by a small branching German old town built from the 3D kit in `public/models/kit/` (`kit_shared.glb`, `kit_german.glb`, `kit_german_rows.glb`, plus `kit_report.txt`). If the kit fails to load, the app falls back to the old procedural street.
+
+**One file describes the town.** `src/world/layouts/german.ts` (typed by `layouts/types.ts`) holds the lane control points and widths, the plaza and squares, the special buildings (library, gate tower, passage house, pier), fixed props, door-step and facade rules, the island outline, the pier gap and the places the flood fill must reach. `KIT_SCALE` in `src/config.ts` (default 1.0) scales the kit models, the colliders and every lane offset together.
+
+**How it is built** (`src/world/town/`):
+- `lanes.ts` turns control points into arc-length curves. `generate.ts` places row houses edge to edge along each lane side (spacing is the footprint width, front face exactly at half the lane width, rotation follows the lane tangent), with a detached house at each end of a run, fillers (walls, hedges, fences) in the gaps, a boundary of visible walls, hedges, fences, quay walls and rocks around the island, then props and facade attachments. A seeded RNG keeps the town identical on every load and never puts the same house or wall color next to itself.
+- `obb.ts`, `hash.ts` and `collide.ts` are the collision: every kit `Collider_*` box becomes an oriented box (any rotation, scaled by `KIT_SCALE`); the player is a circle that slides along them, found through a spatial hash. Boxes whose bottom is above head height (the arch of the passage house) do not block.
+- `camera.ts` casts a padded sphere from the player toward the wanted camera spot against the 3D boxes. When blocked the camera moves closer (never below 2.2 m); if even that is blocked it tilts up.
+- `validate.ts` checks that no two buildings overlap, every lane stays at least 2.4 m wide, every lane end is connected, the library door, market, quay and orchard are reachable (flood fill with the player circle) and the player cannot walk off the island. It runs in the tests and logs warnings in dev.
+- `instancing.ts` batches the placements into instanced meshes that share the kit geometry; `materials.ts` keeps one material per name and wall/roof variant, so a theme change only recolors a few shared materials. `TownGround.tsx` generates the ground in code: a mask canvas (lane polylines with round joins plus the plaza disc) blends cobbles, herringbone and grass.
+
+**Colors** come from the active theme (`kitWalls`, `kitRoofs`, `accents`, `water`, `cobble`, `grass`, `glow` in `src/themes/themes.ts`). Windows and lanterns glow through the emissive `glass_glow` material; only four real point lights follow the player.
+
+**Debug:** press F2 for a top-down view of colliders, lane center lines and the player circle, plus a stats line (triangles, draw calls, colliders, fps).
+
+**Check by hand**
+1. Load the app: you start at the south end of the entrance lane, facing north. Walk to the plaza (fountain, herringbone, cafe tables).
+2. Take the north lane to the library forecourt. The glowing circle shows "Press E". Enter, leave: you stand in front of the door.
+3. Visit the west market square, walk under the arch of the passage house into the orchard, then the east quay and its pier.
+4. Try to leave the island on every side. Walls, hedges, quay walls and pier rails stop you.
+5. Orbit the camera next to a house: it moves closer or tilts up, never into the wall.
+6. Switch island to a Japanese or Spanish island: the same town recolors without a reload; the library sign shows the island's building name.

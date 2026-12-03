@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { Mesh, MeshBasicMaterial } from 'three';
 import { prefersReducedMotion } from '../config';
-import { DOOR } from './layout';
+import { active } from './active';
 
 const still = prefersReducedMotion();
 
@@ -16,7 +16,7 @@ export function SpawnCircle() {
     ring.current.scale.setScalar(1 + s * 0.04);
   });
   return (
-    <group position={[DOOR.x, 0.03, DOOR.z]} rotation-x={-Math.PI / 2}>
+    <group position={[active.door.x, 0.03, active.door.z]} rotation-x={-Math.PI / 2}>
       <mesh ref={ring}>
         <ringGeometry args={[1.1, 1.4, 48]} />
         <meshBasicMaterial color={0xffe08a} transparent opacity={0.9} side={2} />

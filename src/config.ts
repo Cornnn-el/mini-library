@@ -12,9 +12,16 @@ export const PLAYER_RADIUS = 0.45;
 export const TURN_RATE = 12;
 export const ANIM_FADE = 0.2;
 export const ENTER_RADIUS = 1.5;
+/** Start of the fallback street (used only when the 3D kit fails to load). */
 export const PLAYER_START = [0, 0, 12] as const;
-
 export const BOUNDS = { minX: -10, maxX: 10, minZ: -30, maxZ: 16 };
+
+/** Scales the whole town: kit models, colliders and lane offsets together. 1 = meters as modeled. */
+export const KIT_SCALE = 1.0;
+/** Last-resort clamp; walls and water keep the player far inside it. */
+export const SAFE_BOUNDS = 130;
+/** The camera never gets closer to the player than this just to dodge a wall (it tilts up instead). */
+export const CAMERA_MIN_CLEAR = 2.2;
 
 export const CAMERA = {
   fov: 55,
@@ -31,7 +38,7 @@ export const CAMERA = {
 };
 
 export const SKY = ['#7b95d6', '#d69ab8', '#ffc08f'] as const; // top, middle, horizon
-export const FOG = { color: 0xf0b9a0, near: 22, far: 70 };
+export const FOG = { color: 0xf0b9a0, near: 18, far: 60 };
 export const LIGHT = {
   hemiSky: 0xffd9c0,
   hemiGround: 0x6a5a7a,
@@ -40,6 +47,9 @@ export const LIGHT = {
   sunIntensity: 2.2,
   sunPos: [-14, 20, 10] as const,
   shadowMap: 2048,
+  /** Half-size of the sun shadow box that follows the player (m). */
+  shadowHalf: 22,
+  lampLights: 4,
   lamp: 0xffc070,
   lampIntensity: 18,
 };

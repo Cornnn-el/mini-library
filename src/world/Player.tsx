@@ -4,13 +4,12 @@ import { useAnimations, useGLTF } from '@react-three/drei';
 import { Group, MathUtils, Mesh, Vector3, type AnimationAction } from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
-  ANIM_FADE, CHAR_SCALE, ENTER_RADIUS, MODEL_URL, PLAYER_START, RUN_MULT, SMOOTH_ANGLE_DEG, SMOOTH_CHARACTER,
+  ANIM_FADE, CHAR_SCALE, ENTER_RADIUS, MODEL_URL, PLAYER_RADIUS, RUN_MULT, SMOOTH_ANGLE_DEG, SMOOTH_CHARACTER,
   SPEED, TURN_RATE,
 } from '../config';
 import { useApp } from '../store/app';
-import { resolveCollisions } from './collision';
+import { active } from './active';
 import { keys } from './input';
-import { DOOR, EXIT_SPAWN } from './layout';
 import { ModelBoundary } from './ModelBoundary';
 import { motion, playerPos, view } from './shared';
 
@@ -67,16 +66,23 @@ function Model() {
 
 export function Player() {
   const group = useRef<Group>(null!);
-  const facing = useRef(0);
+  const facing = useRef(active.spawn.yaw);
   const nonce = useApp((s) => s.spawnNonce);
+  useEffect(() => {
+    playerPos.set(active.spawn.x, 0, active.spawn.z); view.yaw = 0;
+    if (import.meta.env.DEV) { // test hook: jump somewhere without walking
+      (window as unknown as { __teleport: (x: number, z: number) => void }).__teleport = (x, z) => { group.current.position.set(x, 0, z); playerPos.set(x, 0, z); };
+    }
+  }, []);
 
   // Re-spawn in front of the library door after leaving it.
   useEffect(() => {
     if (nonce === 0) return;
-    group.current.position.set(EXIT_SPAWN.x, 0, EXIT_SPAWN.z);
-    facing.current = 0;
-    group.current.rotation.y = 0;
-    view.yaw = 0;
+    group.current.position.set(active.exit.x, 0, active.exit.z);
+    facing.current = active.exit.yaw; // faces away from the door
+    group.current.rotation.y = active.exit.yaw;
+    view.yaw = 0; // camera looks back at the door from the lane
+    playerPos.copy(group.current.position);
   }, [nonce]);
 
   useFrame((_, delta) => {
@@ -94,24 +100,28 @@ export function Player() {
     const running = !!(keys.ShiftLeft || keys.ShiftRight);
     if (moving) {
       dir.normalize();
-      p.addScaledVector(dir, SPEED * (running ? RUN_MULT : 1) * dt);
+      const step = SPEED * (running ? RUN_MULT : 1) * dt;
+      active.world.move(p, dir.x * step, dir.z * step, PLAYER_RADIUS);
       let d = Math.atan2(dir.x, dir.z) - facing.current; // model faces +Z
       d = Math.atan2(Math.sin(d), Math.cos(d));
       facing.current += d * Math.min(1, dt * TURN_RATE);
       group.current.rotation.y = facing.current;
     }
-    resolveCollisions(p);
+    const b = active.bounds; // far safety clamp, never reached in the town
+    p.x = Math.min(b.maxX, Math.max(b.minX, p.x));
+    p.z = Math.min(b.maxZ, Math.max(b.minZ, p.z));
+    if (!moving) active.world.resolve(p, PLAYER_RADIUS);
 
     motion.moving = moving;
     motion.running = moving && running;
     playerPos.copy(p);
 
-    const near = world && Math.hypot(p.x - DOOR.x, p.z - DOOR.z) < ENTER_RADIUS;
+    const near = world && Math.hypot(p.x - active.door.x, p.z - active.door.z) < ENTER_RADIUS;
     if (near !== app.nearDoor) app.setNearDoor(near);
   });
 
   return (
-    <group ref={group} position={[...PLAYER_START]}>
+    <group ref={group} position={[active.spawn.x, 0, active.spawn.z]} rotation-y={active.spawn.yaw}>
       <ModelBoundary>
         <Suspense fallback={null}>
           <Model />
