@@ -208,3 +208,91 @@ input {
   font: 700 13px var(--font-body);
   box-shadow: 0 1px 0 var(--ochre);
 }
+
+/* ---- sea ---- */
+.travel-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 21;
+  display: grid;
+  place-items: center;
+  color: #f3e6cf;
+  font-family: Alegreya, Georgia, serif;
+  font-size: 1.3rem;
+  pointer-events: none;
+}
+
+.compass {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  pointer-events: none;
+  width: clamp(240px, calc(100vw - 620px), 560px);
+  height: 48px;
+  border-radius: 10px;
+  background: rgba(51, 32, 58, 0.62);
+  color: var(--sheet);
+  font-size: 12px;
+  overflow: hidden;
+}
+
+.cp-tick {
+  position: absolute;
+  bottom: 0;
+  width: 2px;
+  height: 8px;
+  margin-left: -1px;
+  background: var(--ochre);
+}
+
+.cp-minor {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  height: 5px;
+  background: rgba(255, 255, 255, .35);
+}
+
+.cp-m {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, .25);
+}
+
+.cp-m b {
+  font-weight: 700;
+  color: #ffd98a;
+}
+
+.cp-m.edge-left {
+  transform: none;
+}
+
+.cp-m.edge-right {
+  transform: translateX(-100%);
+}
+
+.sea-hint {
+  position: fixed;
+  top: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  pointer-events: none;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(51, 32, 58, 0.8);
+  color: var(--sheet);
+  font-size: 14px;
+}
+
+.controls-help.sea {
+  top: 104px;
+}
+
+/* below the island button, clear of the compass */

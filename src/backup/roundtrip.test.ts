@@ -16,7 +16,7 @@ const ATTACH = bytes(300, 5);
 
 const I1 = DEFAULT_ISLAND_ID, I2 = 'isl-ja';
 const island = (id: string, name: string, order: number, updatedAt: number, extra: Partial<IslandRow> = {}): IslandRow =>
-  ({ ...defaultGermanIsland(1000), id, name, order, updatedAt, ...extra });
+  ({ ...defaultGermanIsland(1000), id, name, order, updatedAt, slot: order, ...extra });
 const page = (id: string, title: string, updatedAt: number, extra: Partial<PageRow> = {}): PageRow =>
   ({ id, title, content: [{ type: 'paragraph', content: title }, { type: 'image', props: { url: 'dexie:file-1' } }], createdAt: 1000, updatedAt, islandId: I1, parentId: null, order: 0, ...extra });
 const vocab = (id: string, lemma: string, updatedAt: number, extra: Partial<VocabRow> = {}): VocabRow => ({ id, islandId: I1, lemma, type: 'noun', meaning: 'm-' + lemma, notes: '', tags: ['a1'], examples: [{ de: 'Ein ' + lemma }], suspended: false, createdAt: 1000, updatedAt, article: 'das', audioFileId: 'file-1', ...extra });

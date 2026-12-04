@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
 import { CanvasTexture, SRGBColorSpace } from 'three';
 import { useThree } from '@react-three/fiber';
+import { SEA } from '../config';
 import { useWorldTheme } from './useWorldTheme';
 
 /** Sunset gradient background plus fog. */
-export function Sky() {
+export function Sky({ sea = false }: { sea?: boolean }) {
   const { theme } = useWorldTheme();
   const { sky, fog } = theme;
   const scene = useThree((s) => s.scene);
@@ -20,5 +21,5 @@ export function Sky() {
     scene.background = tex;
     return () => { scene.background = null; tex.dispose(); };
   }, [scene, sky]);
-  return <fog attach="fog" args={[fog.color, fog.near, fog.far]} />;
+  return <fog attach="fog" args={[fog.color, sea ? SEA.fogNear : fog.near, sea ? SEA.fogFar : fog.far]} />;
 }

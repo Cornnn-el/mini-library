@@ -17,6 +17,8 @@ export interface IslandRow {
   buildingName: string;
   archived: boolean;
   order: number;
+  /** Place on the sea ring (0-7). Optional: assigned lazily, see src/sea/slots.ts. */
+  slot?: number;
   createdAt: number;
   updatedAt: number;
 }

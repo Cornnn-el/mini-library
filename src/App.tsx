@@ -13,6 +13,7 @@ const Library = lazy(loadLibrary);
 
 export default function App() {
   const mode = useApp((s) => s.mode);
+  const loading = useApp((s) => s.loading);
   const fading = useApp((s) => s.fading);
 
   useEffect(() => persistOnFirstInteraction(), []);
@@ -45,6 +46,7 @@ export default function App() {
         </Suspense>
       )}
       <div className={'fade' + (fading ? ' on' : '')} aria-hidden="true" />
+      {loading && <div className="travel-loading" role="status">{loading}</div>}
     </>
   );
 }

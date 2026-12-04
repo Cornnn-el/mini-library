@@ -140,3 +140,17 @@ All the pure maths (look direction, movement vector, pitch clamp, body facing, e
 **Third-person camera.** When a wall or arch is in the way the camera now (1) moves closer, down to `CAMERA_MIN_CLEAR`, then (2) tilts up by at most `CAMERA_MAX_RAISE_DEG` (55° in total), and (3) if that is still not enough, stays at the closest clear point on the best tilt tried instead of going top-down. Every correction is smoothed (`stepCamera`: quick when moving in, slower when moving out, and a separate rate for pitch), and a final clamp guarantees the smoothed pose is never inside a collider.
 
 The `F2` debug overlay moved from the left to the right edge (below the vinyl player) to make room for the new button.
+
+## Phase 9A-1: sailing between islands
+
+Walk to the pulsing cyan circle at the end of the pier and press E to set sail. The old town is then fully unloaded (geometries, materials, textures, instances and colliders are disposed) and a 3D sea takes over. Only one town exists at a time. Choosing an island in the island panel is fast travel: it fades straight to that island's pier without sailing.
+
+**Archipelago.** Each island row has an optional `slot` (0 to 7), assigned lazily, so no new database version was needed. Slot k sits on a ring of radius 240 m around the sea center at k times 45 degrees, rotated so its dock faces the center. German is slot 0, existing islands get the next free slots in order, and a new island takes the first free slot. Archived islands keep their slot but are not drawn. The ring holds 8 islands; with a full ring a new island (or an unarchive) may reuse an archived island's slot, and if none is free it shows "The archipelago has room for 8 islands. Archive or delete one to make room." Backups from before this phase get slots on import. When an incoming slot collides with a different local island, the incoming island takes the first free slot (`resolveImportSlots`, unit-tested).
+
+**Sea.** The water is one ring-shaped mesh that follows the camera, with a small shader for waves, a distance gradient and moving highlights. Fog runs from 150 m to 900 m. Every non-archived island is a cheap proxy (under 3000 triangles, instanced houses and a tower in the theme colors, a pier, a glowing beacon, a name label that fades in within 120 m). A glowing ring on the water beyond each pier end is the dock zone: inside it, E docks. Shores are circle colliders; the boat slides along them and never beaches. Past 400 m speed drops and the boat is pushed back, with a "thick fog" hint, and 470 m is a hard limit.
+
+**Boat.** W/S throttle (reverse is slower), A/D steer (turning grows with speed), Shift boosts, with momentum, drag and sideways drift damping. All numbers are in `BOAT` in `src/config.ts`. The chase camera orbits on drag, zooms on the wheel and slowly re-centers behind the boat. V switches to first person, same as in a town. The compass strip at the top shows direction and distance to each dock.
+
+**Reload** always starts in the active island's town at its start point. F2 also works at sea (shore circles, dock zones, slot ring, boat, speed, triangles and draw calls).
+
+Code lives in `src/sea/`. Pure logic (boat physics, shore sliding, soft boundary, slots, layout, mode state machine, compass, proxy budget, dispose helper) has unit tests; the 3D parts were checked in a browser.

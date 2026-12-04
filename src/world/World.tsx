@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { CAMERA, FP_NEAR, KIT_SCALE, LIGHT } from '../config';
 import { useApp } from '../store/app';
-import { active, setActive, streetActive, townActive } from './active';
+import { active, emptyActive, setActive, streetActive, townActive } from './active';
+import { BoardingCircle } from './BoardingCircle';
+import { SeaDriver } from '../sea/SeaDriver';
+import { SeaScene } from '../sea/SeaScene';
 import { CameraRig } from './CameraRig';
 import { DebugOverlay } from './DebugOverlay';
 import { Ground } from './Ground';
@@ -18,57 +21,77 @@ import { StatsProbe, Sun, TownScene } from './town/TownScene';
 import { validateTown } from './town/validate';
 import { useWorldTheme } from './useWorldTheme';
 
-let townCache: Town | null = null;
-function getTown(): Town {
-  if (!townCache) {
-    townCache = generateTown(GERMAN_LAYOUT, KIT_SCALE);
-    if (import.meta.env.DEV) {
-      const r = validateTown(townCache);
-      if (r.errors.length) console.warn('[town] layout errors', r.errors);
-      if (r.warnings.length) console.warn('[town] layout warnings', r.warnings);
-    }
+/** A fresh town every time one is loaded: nothing is cached, so leaving an island really frees it. */
+function buildTown(): Town {
+  const town = generateTown(GERMAN_LAYOUT, KIT_SCALE);
+  if (import.meta.env.DEV) {
+    const r = validateTown(town);
+    if (r.errors.length) console.warn('[town] layout errors', r.errors);
+    if (r.warnings.length) console.warn('[town] layout warnings', r.warnings);
   }
-  return townCache;
+  return town;
 }
 
 // Start downloading the kit as soon as this module loads.
 void loadKit().catch(() => { });
 
-type Phase = { kind: 'loading' } | { kind: 'town'; kit: Kit; town: Town } | { kind: 'street' };
+/** `ep` is the epoch the scene was built for, so a leftover phase can never mark a newer scene as loaded. */
+type Phase = { kind: 'loading' } | { kind: 'town'; kit: Kit; town: Town; ep: number } | { kind: 'street'; ep: number } | { kind: 'sea'; kit: Kit; ep: number };
 
 export function World() {
   const mode = useApp((s) => s.mode);
+  const scene = useApp((s) => s.scene);
+  const epoch = useApp((s) => s.epoch);
   const { theme } = useWorldTheme();
   const L = theme.light;
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
+  const [booted, setBooted] = useState(false);
 
+  // Load the scene for (scene, epoch); unload it when either changes. Only one town (or the sea) exists at a time.
   useEffect(() => {
     let dead = false;
     loadKit()
       .then((kit) => {
-        const town = getTown();
+        if (dead) return;
+        if (scene === 'sea') { setActive(emptyActive()); setPhase({ kind: 'sea', kit, ep: epoch }); return; }
+        const town = buildTown();
         setActive(townActive(town));
-        if (!dead) setPhase({ kind: 'town', kit, town });
+        setPhase({ kind: 'town', kit, town, ep: epoch });
       })
       .catch((e) => {
+        if (dead || scene === 'sea') return;
         console.warn('[town] kit failed to load, using the plain street', e);
         setActive(streetActive());
-        if (!dead) setPhase({ kind: 'street' });
+        setPhase({ kind: 'street', ep: epoch });
       });
-    return () => { dead = true; };
-  }, []);
+    return () => { dead = true; setActive(emptyActive()); setPhase({ kind: 'loading' }); };
+  }, [scene, epoch]);
+
+  // Tell the fade the new scene is on screen (after React has mounted it).
+  useEffect(() => {
+    if (phase.kind === 'loading') return;
+    setBooted(true);
+    useApp.setState({ loaded: `${phase.kind === 'sea' ? 'sea' : 'town'}:${phase.ep}` });
+  }, [phase]);
 
   useEffect(
-    () => bindWorldInput(() => { if (useApp.getState().nearDoor) void useApp.getState().enterLibrary(); }, () => useApp.getState().toggleViewMode()),
+    () => bindWorldInput(() => {
+      const s = useApp.getState();
+      if (s.mode === 'world' && s.nearDoor) void s.enterLibrary();
+      else if (s.mode === 'world' && s.nearBoat) void s.setSail();
+      else if (s.mode === 'sea' && s.dock) void s.dockAt(s.dock.id);
+    }, () => useApp.getState().toggleViewMode()),
     [],
   );
-  useEffect(() => { if (mode !== 'world') clearKeys(); }, [mode]);
+  // No held key may survive a mode or scene change.
+  useEffect(() => { clearKeys(); }, [mode, scene, epoch]);
 
-  if (phase.kind === 'loading') return <div className="town-loading" role="status">Building the old town…</div>;
+  if (!booted) return <div className="town-loading" role="status">Building the old town…</div>;
   const street = phase.kind === 'street';
+  const sea = scene === 'sea';
 
   return (
-    <div className="stage" data-world={phase.kind}>
+    <div className="stage" data-world={phase.kind === 'loading' ? 'loading' : phase.kind}>
       <Canvas
         flat
         shadows="percentage"
@@ -76,9 +99,9 @@ export function World() {
         frameloop={mode === 'library' ? 'never' : 'always'} // pause GPU work behind the library
         camera={{ fov: CAMERA.fov, near: FP_NEAR, far: 140, position: [active.spawn.x, 4, active.spawn.z + 7] }}
       >
-        <Sky />
+        <Sky sea={sea} />
         <hemisphereLight color={L.hemiSky} groundColor={L.hemiGround} intensity={L.hemi} />
-        {street ? (
+        {street && (
           <>
             <directionalLight
               color={L.sun} intensity={L.sunIntensity} position={L.sunPos} castShadow
@@ -88,15 +111,20 @@ export function World() {
             />
             <Ground />
             <Street />
-          </>
-        ) : (
-          <>
-            <Sun />
-            <TownScene town={(phase as { town: Town }).town} kit={(phase as { kit: Kit }).kit} />
-            <StatsProbe colliders={active.world.count} lanes={(phase as { town: Town }).town.lanes.length} />
+            <SpawnCircle />
           </>
         )}
-        <SpawnCircle />
+        {phase.kind === 'town' && (
+          <>
+            <Sun />
+            <TownScene town={phase.town} kit={phase.kit} />
+            <SpawnCircle />
+            <BoardingCircle />
+          </>
+        )}
+        {phase.kind === 'sea' && <SeaScene kit={phase.kit} />}
+        <StatsProbe colliders={active.world.count} lanes={phase.kind === 'town' ? phase.town.lanes.length : 0} />
+        <SeaDriver />
         <Player />
         <CameraRig />
       </Canvas>

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { IslandRow } from '../db/db';
 import { db } from '../db/db';
 import { packFor, type LanguagePack } from '../languages/packs';
-import { createIsland, deleteIsland, ensureDefaultIsland, listIslands, resolveActive, saveActiveIsland, setArchived, updateIsland, type NewIsland } from './repo';
+import { createIsland, deleteIsland, ensureDefaultIsland, ensureSlots, listIslands, resolveActive, saveActiveIsland, setArchived, updateIsland, type NewIsland } from './repo';
 
 export type SwitchResult = { ok: true } | { ok: false; reason: 'review' | 'missing' };
 
@@ -34,6 +34,7 @@ export const useIslands = create<IslandState>((set, get) => {
     async init(force = false) {
       if (get().loaded && !force) return;
       await ensureDefaultIsland();
+      await ensureSlots();
       await reload(false);
       set({ loaded: true });
     },

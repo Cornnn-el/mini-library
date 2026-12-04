@@ -120,3 +120,50 @@ export const BACKUP = {
   batchRows: 500,           // rows read per step while exporting tables
   maxZipBytes: 3_900_000_000, // fflate writes classic zip (no zip64): stay below 4 GB
 } as const;
+
+// ---- Phase 9A-1: the archipelago and the sea ----
+/** Islands that fit on the ring (slots 0..7, one every 45 degrees). */
+export const MAX_ISLANDS = 8;
+/** Distance from the sea center (0,0) to each island's center. */
+export const ISLAND_RING_RADIUS = 240;
+/** Meters of beach added to the town's half-width when measuring the circular shore collider. */
+export const SHORE_MARGIN = 2;
+/** The pier's dock zone (glowing ring) sits this far beyond the pier tip. */
+export const DOCK_ZONE_OFFSET = 13;
+export const DOCK_ZONE_RADIUS = 7;
+/** Boarding circle at the pier tip of a town: how far inside the tip its center is, and how close the player must be. */
+export const BOARD_INSET = 1.4;
+export const BOARD_RADIUS = 1.2;
+/** Boat model: the kit rowboat scaled up so the 1.7 m character fits. */
+export const BOAT_SCALE = 1.5;
+export const BOAT = {
+  maxSpeed: 9,       // m/s
+  boostSpeed: 14,    // m/s with Shift
+  reverseSpeed: 3.5, // m/s backwards
+  accel: 4,          // m/s^2 while the throttle is held
+  drag: 0.5,         // 1/s, speed bleeds off with no throttle
+  lateralDamp: 2.4,  // 1/s, sideways drift dies quickly (water grips the keel)
+  turnRest: 0.55,    // rad/s at rest: a slow pivot
+  turnFast: 1.5,     // rad/s at turnFullAt
+  turnFullAt: 6,     // m/s
+  yawSmooth: 5,      // 1/s, how fast the turn rate follows the keys (momentum)
+  radius: 1.8,       // m, collision circle against shores
+} as const;
+export const SEA = {
+  fogNear: 150,
+  fogFar: 900,
+  cameraFar: 1700,
+  /** Beyond softLimit the boat slows and is pushed back; hardLimit is never crossed. */
+  softLimit: 400,
+  hardLimit: 470,
+  /** Gap between the dock zone edge and where the boat appears after setting sail. */
+  departGap: 4,
+  /** Chase camera. */
+  camDist: 12, camMinDist: 6, camMaxDist: 30, camPitch: 0.3,
+  recenterDelay: 1.5, // s without dragging before the camera swings back behind the boat
+  recenterRate: 0.9,  // 1/s
+  /** Island name labels fade in inside this distance (m) to the dock. */
+  labelFade: 120,
+  /** Boat sits this high above the water line at rest, and the character stands on its floor. */
+  deckY: 0.32,
+} as const;

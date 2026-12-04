@@ -9,6 +9,7 @@ import { themeFor } from '../themes/themes';
 import '../tracker/shared/shared.css';
 import './islands.css';
 import { islandCounts } from './repo';
+import { useApp } from '../store/app';
 import { useIslands } from './store';
 import { ThemePicker } from './ThemePicker';
 
@@ -47,7 +48,13 @@ export function IslandPanel({ onClose }: { onClose: () => void }) {
                 <span className="isl-act">
                   {i.id !== activeId && !i.archived && (
                     <button type="button" className="btn small primary" disabled={reviewActive} aria-label={`Switch to ${i.name}`}
-                      onClick={async () => { const r = await useIslands.getState().switchTo(i.id); if (r.ok) onClose(); else setMsg('Finish or stop your review before switching islands.'); }}>Switch</button>
+                      onClick={async () => {
+                        const app = useApp.getState();
+                        if (app.mode === 'library') { const r = await useIslands.getState().switchTo(i.id); if (r.ok) onClose(); else setMsg('Finish or stop your review before switching islands.'); return; }
+                        // In a town or at sea: fade straight to that island's pier, no sailing.
+                        onClose();
+                        if (!(await app.travelTo(i.id))) app.setNotice('Finish or stop your review before switching islands.');
+                      }}>Switch</button>
                   )}
                   <button type="button" className="btn small" aria-label={`Edit ${i.name}`} onClick={() => go({ v: 'edit', id: i.id })}>Edit</button>
                   <button type="button" className="btn small" aria-label={`${i.archived ? 'Unarchive' : 'Archive'} ${i.name}`}

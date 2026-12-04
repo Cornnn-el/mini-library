@@ -2,9 +2,23 @@ import { db, type IslandKind, type IslandRow } from '../db/db';
 import { deleteFileIds } from '../db/files';
 import { fileIdsOfPage } from '../library/tree';
 import { normalizeSettings } from '../tracker/review/settings';
+import { assignMissingSlots, pickSlotForNew, slotForUnarchive } from '../sea/slots';
 import { defaultGermanIsland } from './model';
 
 export const listIslands = () => db.islands.orderBy('order').toArray();
+
+const devLog = (m: string) => { if (import.meta.env?.DEV) console.warn('[slots]', m); };
+const FULL = 'The archipelago has room for 8 islands. Archive or delete one to make room.';
+
+/** Give every island without a (valid, unique) slot one. Safe to run any number of times. */
+export async function ensureSlots(): Promise<IslandRow[]> {
+  return db.transaction('rw', db.islands, async () => {
+    const all = await db.islands.orderBy('order').toArray();
+    const changes = assignMissingSlots(all, devLog);
+    for (const [id, slot] of changes) await db.islands.update(id, { slot });
+    return changes.size ? db.islands.orderBy('order').toArray() : all;
+  });
+}
 
 /** Make sure at least one island exists (a fresh install, or a restore that carried none). Safe to call twice at once. */
 export async function ensureDefaultIsland(): Promise<IslandRow[]> {
@@ -20,10 +34,15 @@ export async function createIsland(input: NewIsland): Promise<IslandRow> {
   return db.transaction('rw', db.islands, async () => {
     const all = await db.islands.toArray();
     const now = Date.now();
+    const fixes = assignMissingSlots(all, devLog);
+    for (const [id, slot] of fixes) { await db.islands.update(id, { slot }); const r = all.find((x) => x.id === id); if (r) r.slot = slot; }
+    const pick = pickSlotForNew(all);
+    if (!pick) throw new Error(FULL);
+    if (pick.evictId) await db.islands.update(pick.evictId, { slot: undefined }); // an archived island makes room
     const row: IslandRow = {
       id: crypto.randomUUID(), name: input.name.trim() || 'Untitled island', kind: input.kind, themeId: input.themeId,
       seed: Math.floor(Math.random() * 2 ** 31), buildingName: input.buildingName.trim(), archived: false,
-      order: all.length ? Math.max(...all.map((i) => i.order)) + 1 : 0, createdAt: now, updatedAt: now,
+      order: all.length ? Math.max(...all.map((i) => i.order)) + 1 : 0, slot: pick.slot, createdAt: now, updatedAt: now,
       ...(input.kind === 'language' && input.languageCode ? { languageCode: input.languageCode } : {}),
     };
     await db.islands.add(row);
@@ -40,7 +59,16 @@ const LAST = 'This is the last open island. Create another one first.';
 export async function setArchived(id: string, archived: boolean) {
   await db.transaction('rw', db.islands, async () => {
     if (archived && (await db.islands.filter((i) => !i.archived && i.id !== id).count()) === 0) throw new Error(LAST);
-    await db.islands.update(id, { archived, updatedAt: Date.now() });
+    if (archived) { await db.islands.update(id, { archived, updatedAt: Date.now() }); return; }
+    const all = await db.islands.toArray();
+    let slot = slotForUnarchive(all, id);
+    if (slot === null) { // ring full: another archived island may give its slot up, like when creating
+      const pick = pickSlotForNew(all.filter((i) => i.id !== id));
+      if (!pick) throw new Error(FULL);
+      if (pick.evictId) await db.islands.update(pick.evictId, { slot: undefined });
+      slot = pick.slot;
+    }
+    await db.islands.update(id, { archived, slot, updatedAt: Date.now() });
   });
 }
 

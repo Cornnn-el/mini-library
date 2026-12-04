@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { active } from './active';
 import { debugStats, playerPos, view } from './shared';
-import { PLAYER_RADIUS } from '../config';
+import { BOAT, ISLAND_RING_RADIUS, PLAYER_RADIUS, SEA } from '../config';
+import { useApp } from '../store/app';
+import { boat, seaData } from '../sea/state';
 
 const SIZE = 320, RANGE = 38; // px, meters shown on each side of the player
 
@@ -26,6 +28,21 @@ export function DebugOverlay() {
       last = t;
       const c = cv.current?.getContext('2d');
       if (!c) return;
+      if (useApp.getState().scene === 'sea') { // the whole archipelago: ring, shores, dock zones, the boat
+        const R = 340, ks = SIZE / (R * 2), SX = (x: number) => (x + R) * ks, SZ = (z: number) => (z + R) * ks;
+        c.clearRect(0, 0, SIZE, SIZE); c.fillStyle = 'rgba(20,20,28,0.78)'; c.fillRect(0, 0, SIZE, SIZE);
+        c.lineWidth = 1; c.strokeStyle = 'rgba(255,255,255,0.35)';
+        for (const r of [ISLAND_RING_RADIUS, SEA.softLimit]) { c.setLineDash(r === SEA.softLimit ? [4, 4] : []); c.beginPath(); c.arc(SX(0), SZ(0), r * ks, 0, 6.3); c.stroke(); }
+        c.setLineDash([]); c.strokeStyle = '#ffb347';
+        for (const s of seaData.shores) { c.beginPath(); c.arc(SX(s.x), SZ(s.z), s.r * ks, 0, 6.3); c.stroke(); }
+        c.strokeStyle = '#7fe0ff';
+        for (const d of seaData.docks) { c.beginPath(); c.arc(SX(d.x), SZ(d.z), Math.max(2, d.r * ks), 0, 6.3); c.stroke(); }
+        c.strokeStyle = '#6ef0b0'; c.lineWidth = 2; c.beginPath(); c.arc(SX(boat.x), SZ(boat.z), Math.max(3, BOAT.radius * ks), 0, 6.3); c.stroke();
+        c.strokeStyle = '#fff'; c.beginPath(); c.moveTo(SX(boat.x), SZ(boat.z)); c.lineTo(SX(boat.x + Math.sin(boat.heading) * 30), SZ(boat.z + Math.cos(boat.heading) * 30)); c.stroke();
+        const s = debugStats;
+        setLine(`boat ${boat.x.toFixed(0)},${boat.z.toFixed(0)} · ${Math.hypot(boat.vx, boat.vz).toFixed(1)} m/s · tris ${s.triangles.toLocaleString('en')} · calls ${s.calls} · ${s.fps} fps`);
+        return;
+      }
       const k = SIZE / (RANGE * 2);
       const X = (x: number) => (x - playerPos.x + RANGE) * k, Z = (z: number) => (z - playerPos.z + RANGE) * k;
       c.clearRect(0, 0, SIZE, SIZE);

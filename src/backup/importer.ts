@@ -1,5 +1,6 @@
 import { PLAYER } from '../config';
 import { DEFAULT_ISLAND_ID, defaultGermanIsland } from '../islands/model';
+import { resolveImportSlots } from '../sea/slots';
 import { db, type CardRow, type FileRow, type TrackRow } from '../db/db';
 import { normalizeSettings } from '../tracker/review/settings';
 import {
@@ -141,6 +142,12 @@ export async function previewImport(p: ParsedBackup, mode: Mode): Promise<Import
   return { mode, manifest: p.manifest, size: (p.file as Blob).size, tables, current, audioMissing, warnings: p.warnings };
 }
 
+/** Island rows to write, with slots resolved against the islands already here (see resolveImportSlots). */
+function withSlots(rows: any[], existing: any[]): any[] {
+  const map = resolveImportSlots(existing, rows, (m) => { if (import.meta.env?.DEV) console.warn('[slots]', m); });
+  return rows.map((r) => { const { slot: _drop, ...rest } = r; const s = map.get(r.id); return s === undefined ? rest : { ...rest, slot: s }; });
+}
+
 /* ---- building DB rows from backup JSON, tolerant of missing optional fields ---- */
 
 const retype = (b: Blob | undefined, type?: string) => (b && type ? b.slice(0, b.size, type) : b);
@@ -221,6 +228,7 @@ export async function runImport(p: ParsedBackup, mode: Mode, o: ImportOptions = 
       await Promise.all(all.map((t) => t.clear()));
       for (const t of TABLE_NAMES) {
         let rows = (toWrite[t] ?? []).map((r) => buildRow(t, r, blobs));
+        if (t === 'islands') rows = withSlots(rows, []);
         // This device's own values survive a restore.
         if (t === 'settings' && (keep.lastBackupAt !== undefined || keep.activeIslandId)) rows = [normalizeSettings({ ...(rows[0] ?? {}), ...keep })];
         if (rows.length) await table(t).bulkAdd(rows);
@@ -232,6 +240,7 @@ export async function runImport(p: ParsedBackup, mode: Mode, o: ImportOptions = 
       for (const t of TABLE_NAMES) {
         const pl = plans[t];
         let adds = pl.add.map((r) => buildRow(t, r, blobs));
+        if (t === 'islands') adds = withSlots(adds, await db.islands.toArray());
         if (t === 'reviews') adds = adds.map((r) => (cardRemap.has(r.cardId) ? { ...r, cardId: cardRemap.get(r.cardId) } : r));
         let ups: any[];
         if (t === 'tracks') {
@@ -242,6 +251,7 @@ export async function runImport(p: ParsedBackup, mode: Mode, o: ImportOptions = 
             if (cur && audio) { const { audioMissing, ...rest } = cur; ups.push({ ...rest, audio }); }
           }
         } else ups = pl.update.map((r) => buildRow(t, r, blobs));
+        if (t === 'islands') ups = withSlots(ups, await db.islands.toArray());
         if (adds.length || ups.length) await table(t).bulkPut([...adds, ...ups]);
         result[t] = { added: adds.length, updated: ups.length, skipped: pl.skip };
       }

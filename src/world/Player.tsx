@@ -3,8 +3,10 @@ import { useFrame } from '@react-three/fiber';
 import { useAnimations, useGLTF } from '@react-three/drei';
 import { Group, MathUtils, Mesh, Vector3, type AnimationAction, type Material } from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { boatPose } from '../sea/state';
+import { ISLAND } from '../sea/layout';
 import {
-  ANIM_FADE, CHAR_SCALE, ENTER_RADIUS, MODEL_URL, PLAYER_RADIUS, RUN_MULT, SMOOTH_ANGLE_DEG, SMOOTH_CHARACTER,
+  ANIM_FADE, BOARD_RADIUS, CAMERA, CHAR_SCALE, ENTER_RADIUS, MODEL_URL, PLAYER_RADIUS, RUN_MULT, SMOOTH_ANGLE_DEG, SMOOTH_CHARACTER,
   SPEED, TURN_RATE,
 } from '../config';
 import { useApp } from '../store/app';
@@ -94,9 +96,24 @@ export function Player() {
     }
   }, []);
 
-  // Re-spawn in front of the library door after leaving it.
+  useEffect(() => { group.current.rotation.order = 'YXZ'; }, []); // yaw first, so the boat can pitch and roll the character with it
+
+  // Re-spawn: in front of the library door after leaving it, or on the pier after docking or fast travel.
   useEffect(() => {
     if (nonce === 0) return;
+    const { spawnKind, scene } = useApp.getState();
+    if (scene === 'sea') return; // the sea driver places the boat and the camera
+    group.current.rotation.set(0, 0, 0);
+    if (spawnKind === 'pier') {
+      const b = ISLAND.boarding;
+      group.current.position.set(b.x, 0, b.z);
+      facing.current = -Math.PI / 2; // face the town (west)
+      group.current.rotation.y = facing.current;
+      view.yaw = Math.PI / 2; view.pitch = CAMERA.pitch; view.dist = CAMERA.dist; fp.pitch = 0;
+      playerPos.copy(group.current.position);
+      return;
+    }
+    view.pitch = CAMERA.pitch; view.dist = CAMERA.dist;
     group.current.position.set(active.exit.x, 0, active.exit.z);
     facing.current = active.exit.yaw; // faces away from the door
     group.current.rotation.y = active.exit.yaw;
@@ -111,6 +128,14 @@ export function Player() {
     const app = useApp.getState();
     const world = app.mode === 'world';
     const p = group.current.position;
+    if (app.scene === 'sea') { // standing in the boat
+      p.set(boatPose.cx, boatPose.cy, boatPose.cz);
+      group.current.rotation.set(boatPose.pitch * 0.6, boatPose.heading, boatPose.roll * 0.6);
+      facing.current = boatPose.heading;
+      motion.moving = false; motion.running = false;
+      playerPos.copy(p);
+      return;
+    }
 
     const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
     const r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
@@ -134,9 +159,9 @@ export function Player() {
       facing.current += d * Math.min(1, dt * TURN_RATE * (firstPerson ? 2 : 1));
       group.current.rotation.y = facing.current;
     }
-    const b = active.bounds; // far safety clamp, never reached in the town
-    p.x = Math.min(b.maxX, Math.max(b.minX, p.x));
-    p.z = Math.min(b.maxZ, Math.max(b.minZ, p.z));
+    const ab = active.bounds; // far safety clamp, never reached in the town
+    p.x = Math.min(ab.maxX, Math.max(ab.minX, p.x));
+    p.z = Math.min(ab.maxZ, Math.max(ab.minZ, p.z));
     if (!moving) active.world.resolve(p, PLAYER_RADIUS);
 
     motion.moving = moving;
@@ -145,6 +170,9 @@ export function Player() {
 
     const near = world && Math.hypot(p.x - active.door.x, p.z - active.door.z) < ENTER_RADIUS;
     if (near !== app.nearDoor) app.setNearDoor(near);
+    const bd = ISLAND.boarding;
+    const board = world && active.kind === 'town' && Math.hypot(p.x - bd.x, p.z - bd.z) < BOARD_RADIUS;
+    if (board !== app.nearBoat) app.setNearBoat(board);
   });
 
   return (

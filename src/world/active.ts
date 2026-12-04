@@ -6,7 +6,7 @@ import { makeObb } from './town/obb';
 
 /** What the player, camera and HUD need to know about whichever world is on screen. Mutated in place, never replaced. */
 export interface Active {
-  kind: 'town' | 'street';
+  kind: 'town' | 'street' | 'none';
   world: CollisionWorld;
   door: { x: number; z: number };
   exit: { x: number; z: number; yaw: number };
@@ -32,6 +32,14 @@ export function townActive(t: Town): Active {
   return {
     kind: 'town', world: t.world, door: t.door, exit: t.exit, spawn: t.spawn,
     bounds: { minX: -b, maxX: b, minZ: -b, maxZ: b }, town: t,
+  };
+}
+
+/** Nothing loaded (at sea, or while a town is being swapped): no colliders, no door, no town data kept alive. */
+export function emptyActive(): Active {
+  return {
+    kind: 'none', world: new CollisionWorld(4), door: { x: 1e6, z: 1e6 }, exit: { x: 0, z: 0, yaw: 0 },
+    spawn: { x: 0, z: 0, yaw: 0 }, bounds: { minX: -1e6, maxX: 1e6, minZ: -1e6, maxZ: 1e6 }, town: null,
   };
 }
 

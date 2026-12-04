@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { DirectionalLight, MeshBasicMaterial, Object3D, PointLight, Vector3 } from 'three';
 import { LIGHT } from '../../config';
+import { disposeObject3D } from '../../sea/dispose';
 import { debugStats, playerPos } from '../shared';
 import { useSignTexture } from '../signTexture';
 import { useWorldTheme } from '../useWorldTheme';
@@ -80,6 +81,7 @@ function LampLights({ town }: { town: Town }) {
 export function StatsProbe({ colliders, lanes }: { colliders: number; lanes: number }) {
   const gl = useThree((s) => s.gl);
   const acc = useRef({ t: 0, n: 0 });
+  if (import.meta.env.DEV) (window as unknown as { __gl: unknown }).__gl = gl; // test hook: renderer.info
   useFrame((_, dt) => {
     acc.current.t += dt; acc.current.n++;
     if (acc.current.t < 0.5) return;
@@ -102,6 +104,12 @@ export function TownScene({ town, kit }: { town: Town; kit: Kit }) {
   useLayoutEffect(() => { bank.applyTheme(theme); }, [bank, theme, built]);
   useLayoutEffect(() => { if (built.sign) built.sign.material = signMat; }, [built, signMat]);
   useEffect(() => () => signMat.dispose(), [signMat]);
+  // Leaving the island frees the town's GPU memory. Deferred a tick so React StrictMode's test unmount does not free it early.
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => { live.current = false; setTimeout(() => { if (!live.current) { disposeObject3D(built.group); bank.dispose(); } }, 0); };
+  }, [built, bank]);
 
   return (
     <>
