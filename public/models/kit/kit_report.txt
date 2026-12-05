@@ -15,12 +15,12 @@ wall_lantern_bracket  [prop]  tris=124/800  lod=0 bevel=True  attach
   bbox min (-0.15, 0.00, -0.00) max (0.15, 0.60, 0.65)  size (0.30, 0.60, 0.65)
   grounded=True  front=+Z ok  materials=['glass_glow', 'metal']
 
-tree_round  [prop]  tris=376/1000  lod=0 bevel=True
+tree_round  [prop]  tris=376/1200  lod=0 bevel=True
   bbox min (-3.46, 0.00, -3.23) max (3.39, 8.07, 3.20)  size (6.85, 8.07, 6.43)
   grounded=True  front=+Z n/a  materials=['foliage', 'timber']
   Collider_0 center (0.00, 1.60, -0.00) size (0.60, 3.20, 0.60)
 
-tree_pine  [prop]  tris=72/1000  lod=0 bevel=True
+tree_pine  [prop]  tris=72/1200  lod=0 bevel=True
   bbox min (-1.53, 0.00, -1.66) max (1.70, 7.20, 1.66)  size (3.23, 7.20, 3.31)
   grounded=True  front=+Z n/a  materials=['foliage', 'timber']
   Collider_0 center (0.00, 1.50, -0.00) size (0.50, 3.00, 0.50)
@@ -123,7 +123,7 @@ stone_wall_section  [prop]  tris=96/800  lod=0 bevel=True
   Collider_0 center (0.00, 0.56, -0.00) size (2.00, 1.12, 0.60)
 
 iron_railing_section  [prop]  tris=148/800  lod=0 bevel=True
-  bbox min (-1.01, 0.00, -0.06) max (1.01, 1.17, 0.06)  size (2.02, 1.17, 0.11)
+  bbox min (-1.00, 0.00, -0.06) max (1.00, 1.17, 0.06)  size (2.00, 1.17, 0.11)
   grounded=True  front=+Z n/a  materials=['metal']
   Collider_0 center (0.00, 0.52, -0.00) size (2.00, 1.05, 0.15)
 
@@ -188,112 +188,352 @@ rowboat  [boat]  tris=224/800  lod=0 bevel=True
   bbox min (-1.02, 0.00, -1.20) max (1.02, 0.54, 1.25)  size (2.05, 0.54, 2.45)
   grounded=True  front=+Z ok  materials=['door', 'metal', 'trim', 'wood_light']
   Collider_0 center (0.00, 0.25, -0.00) size (1.10, 0.50, 2.40)
+  STAIRS rise=0.90 run=1.75 width=3.00 steps=5  climbs toward -Z (top-tread z=-1.54)
 
-house_fachwerk_a  [house]  tris=3046/4500  lod=0 bevel=True
-  bbox min (-4.20, 0.00, -3.35) max (4.20, 8.97, 4.05)  size (8.40, 8.97, 7.40)
-  grounded=True  front=+Z ok  materials=['brick', 'door', 'flower_a', 'flower_b', 'flower_c', 'foliage', 'gilt', 'glass_glow', 'metal', 'roof', 'stone', 'timber', 'trim', 'wall', 'wood_light']
-  Collider_0 center (0.00, 3.92, 0.25) size (7.00, 7.85, 6.50)
+stone_stairs_s  [prop]  tris=128/800  lod=0 bevel=True
+  bbox min (-1.55, 0.00, -1.75) max (1.55, 1.62, -0.00)  size (3.10, 1.62, 1.75)
+  grounded=True  front=+Z n/a  materials=['moss', 'stone']
+  Collider_0 center (0.00, 0.09, -0.17) size (2.40, 0.18, 0.35)
+  Collider_1 center (0.00, 0.18, -0.52) size (2.40, 0.36, 0.35)
+  Collider_2 center (0.00, 0.27, -0.88) size (2.40, 0.54, 0.35)
+  Collider_3 center (0.00, 0.36, -1.23) size (2.40, 0.72, 0.35)
+  Collider_4 center (0.00, 0.45, -1.58) size (2.40, 0.90, 0.35)
+  Collider_5 center (-1.35, 0.72, -0.70) size (0.40, 1.44, 1.40)
+  Collider_6 center (1.35, 0.72, -0.70) size (0.40, 1.44, 1.40)
+  Collider_7 center (-1.35, 0.81, -1.58) size (0.40, 1.62, 0.35)
+  Collider_8 center (1.35, 0.81, -1.58) size (0.40, 1.62, 0.35)
+  STAIRS rise=1.80 run=3.50 width=3.00 steps=10  climbs toward -Z (top-tread z=-3.33)
 
-house_fachwerk_a_row  [house]  tris=2404/4500  lod=0 bevel=True
-  bbox min (-3.50, 0.00, -3.35) max (3.50, 8.97, 4.05)  size (7.00, 8.97, 7.40)
-  grounded=True  front=+Z ok  materials=['brick', 'door', 'flower_a', 'flower_b', 'flower_c', 'foliage', 'gilt', 'glass_glow', 'metal', 'roof', 'stone', 'timber', 'trim', 'wall', 'wood_light']
-  Collider_0 center (0.00, 3.92, -0.00) size (7.00, 7.85, 6.00)
+stone_stairs_m  [prop]  tris=192/800  lod=0 bevel=True
+  bbox min (-1.55, 0.00, -3.50) max (1.55, 2.52, -0.00)  size (3.10, 2.52, 3.50)
+  grounded=True  front=+Z n/a  materials=['moss', 'stone']
+  Collider_0 center (0.00, 0.09, -0.17) size (2.40, 0.18, 0.35)
+  Collider_10 center (-1.35, 0.72, -0.70) size (0.40, 1.44, 1.40)
+  Collider_11 center (1.35, 0.72, -0.70) size (0.40, 1.44, 1.40)
+  Collider_12 center (-1.35, 1.08, -2.10) size (0.40, 2.16, 1.40)
+  Collider_13 center (1.35, 1.08, -2.10) size (0.40, 2.16, 1.40)
+  Collider_14 center (-1.35, 1.26, -3.15) size (0.40, 2.52, 0.70)
+  Collider_15 center (1.35, 1.26, -3.15) size (0.40, 2.52, 0.70)
+  Collider_1 center (0.00, 0.18, -0.52) size (2.40, 0.36, 0.35)
+  Collider_2 center (0.00, 0.27, -0.88) size (2.40, 0.54, 0.35)
+  Collider_3 center (0.00, 0.36, -1.23) size (2.40, 0.72, 0.35)
+  Collider_4 center (0.00, 0.45, -1.58) size (2.40, 0.90, 0.35)
+  Collider_5 center (0.00, 0.54, -1.92) size (2.40, 1.08, 0.35)
+  Collider_6 center (0.00, 0.63, -2.28) size (2.40, 1.26, 0.35)
+  Collider_7 center (0.00, 0.72, -2.62) size (2.40, 1.44, 0.35)
+  Collider_8 center (0.00, 0.81, -2.97) size (2.40, 1.62, 0.35)
+  Collider_9 center (0.00, 0.90, -3.33) size (2.40, 1.80, 0.35)
+  STAIRS rise=2.88 run=5.60 width=3.00 steps=16  climbs toward -Z (top-tread z=-5.42)
 
-house_fachwerk_b  [house]  tris=3656/4500  lod=0 bevel=True
-  bbox min (-3.60, 0.00, -3.35) max (3.60, 9.57, 3.80)  size (7.20, 9.57, 7.15)
-  grounded=True  front=+Z ok  materials=['brick', 'door', 'flower_a', 'flower_b', 'flower_c', 'foliage', 'gilt', 'glass_glow', 'metal', 'roof', 'stone', 'timber', 'trim', 'wall', 'wood_light']
-  Collider_0 center (0.00, 4.18, 0.17) size (6.00, 8.35, 6.35)
+stone_stairs_l  [prop]  tris=276/800  lod=0 bevel=True
+  bbox min (-1.55, 0.00, -5.60) max (1.55, 3.60, -0.00)  size (3.10, 3.60, 5.60)
+  grounded=True  front=+Z n/a  materials=['moss', 'stone']
+  Collider_0 center (0.00, 0.09, -0.17) size (2.40, 0.18, 0.35)
+  Collider_10 center (0.00, 0.99, -3.67) size (2.40, 1.98, 0.35)
+  Collider_11 center (0.00, 1.08, -4.03) size (2.40, 2.16, 0.35)
+  Collider_12 center (0.00, 1.17, -4.38) size (2.40, 2.34, 0.35)
+  Collider_13 center (0.00, 1.26, -4.72) size (2.40, 2.52, 0.35)
+  Collider_14 center (0.00, 1.35, -5.07) size (2.40, 2.70, 0.35)
+  Collider_15 center (0.00, 1.44, -5.43) size (2.40, 2.88, 0.35)
+  Collider_16 center (-1.35, 0.72, -0.70) size (0.40, 1.44, 1.40)
+  Collider_17 center (1.35, 0.72, -0.70) size (0.40, 1.44, 1.40)
+  Collider_18 center (-1.35, 1.08, -2.10) size (0.40, 2.16, 1.40)
+  Collider_19 center (1.35, 1.08, -2.10) size (0.40, 2.16, 1.40)
+  Collider_1 center (0.00, 0.18, -0.52) size (2.40, 0.36, 0.35)
+  Collider_20 center (-1.35, 1.44, -3.50) size (0.40, 2.88, 1.40)
+  Collider_21 center (1.35, 1.44, -3.50) size (0.40, 2.88, 1.40)
+  Collider_22 center (-1.35, 1.80, -4.90) size (0.40, 3.60, 1.40)
+  Collider_23 center (1.35, 1.80, -4.90) size (0.40, 3.60, 1.40)
+  Collider_2 center (0.00, 0.27, -0.88) size (2.40, 0.54, 0.35)
+  Collider_3 center (0.00, 0.36, -1.23) size (2.40, 0.72, 0.35)
+  Collider_4 center (0.00, 0.45, -1.58) size (2.40, 0.90, 0.35)
+  Collider_5 center (0.00, 0.54, -1.92) size (2.40, 1.08, 0.35)
+  Collider_6 center (0.00, 0.63, -2.28) size (2.40, 1.26, 0.35)
+  Collider_7 center (0.00, 0.72, -2.62) size (2.40, 1.44, 0.35)
+  Collider_8 center (0.00, 0.81, -2.97) size (2.40, 1.62, 0.35)
+  Collider_9 center (0.00, 0.90, -3.33) size (2.40, 1.80, 0.35)
 
-house_fachwerk_b_row  [house]  tris=2668/4500  lod=0 bevel=True
-  bbox min (-3.00, 0.00, -3.35) max (3.00, 9.57, 3.80)  size (6.00, 9.57, 7.15)
-  grounded=True  front=+Z ok  materials=['brick', 'door', 'flower_a', 'flower_b', 'flower_c', 'foliage', 'gilt', 'glass_glow', 'metal', 'roof', 'stone', 'timber', 'trim', 'wall', 'wood_light']
-  Collider_0 center (0.00, 4.18, -0.00) size (6.00, 8.35, 6.00)
+stone_landing  [prop]  tris=104/800  lod=0 bevel=True
+  bbox min (-1.54, 0.00, -3.02) max (1.54, 0.72, 0.02)  size (3.08, 0.72, 3.04)
+  grounded=True  front=+Z n/a  materials=['moss', 'stone']
+  Collider_0 center (-1.30, 0.36, -1.50) size (0.40, 0.72, 3.00)
+  Collider_1 center (1.30, 0.36, -1.50) size (0.40, 0.72, 3.00)
+  Collider_2 center (0.00, 0.10, -1.50) size (2.40, 0.20, 3.00)
 
-house_fachwerk_c  [house]  tris=3552/4500  lod=0 bevel=True
-  bbox min (-4.35, 0.00, -4.00) max (4.50, 9.47, 4.18)  size (8.85, 9.47, 8.18)
-  grounded=True  front=+Z ok  materials=['brick', 'cloth', 'door', 'flower_a', 'flower_b', 'flower_c', 'foliage', 'gilt', 'glass_glow', 'metal', 'roof', 'stone', 'timber', 'trim', 'wall', 'wood_light']
-  Collider_0 center (0.00, 4.22, 0.00) size (8.00, 8.45, 6.00)
+retaining_wall_section  [prop]  tris=172/800  lod=0 bevel=True
+  bbox min (-1.00, 0.00, -0.36) max (1.00, 1.62, 0.36)  size (2.00, 1.62, 0.72)
+  grounded=True  front=+Z n/a  materials=['moss', 'stone']
+  Collider_0 center (0.00, 0.81, -0.00) size (2.00, 1.62, 0.70)
 
-house_fachwerk_c_row  [house]  tris=2958/4500  lod=0 bevel=True
-  bbox min (-4.00, 0.00, -4.00) max (4.00, 9.47, 4.18)  size (8.00, 9.47, 8.18)
-  grounded=True  front=+Z ok  materials=['brick', 'cloth', 'door', 'flower_a', 'flower_b', 'flower_c', 'foliage', 'gilt', 'glass_glow', 'metal', 'roof', 'stone', 'timber', 'trim', 'wall', 'wood_light']
-  Collider_0 center (0.00, 4.22, -0.00) size (8.00, 8.45, 6.00)
+retaining_wall_tall  [prop]  tris=318/800  lod=0 bevel=True
+  bbox min (-1.00, 0.00, -0.46) max (1.00, 3.12, 0.46)  size (2.00, 3.12, 0.92)
+  grounded=True  front=+Z n/a  materials=['moss', 'stone']
+  Collider_0 center (0.00, 1.56, -0.00) size (2.00, 3.12, 0.90)
 
-house_stone_d  [house]  tris=2738/4500  lod=0 bevel=True
-  bbox min (-4.20, 0.00, -3.35) max (4.20, 9.77, 3.95)  size (8.40, 9.77, 7.30)
-  grounded=True  front=+Z ok  materials=['brick', 'door', 'flower_a', 'flower_b', 'flower_c', 'foliage', 'gilt', 'glass_glow', 'metal', 'roof', 'stone', 'timber', 'trim', 'wall', 'wood_light']
-  Collider_0 center (0.00, 4.32, 0.00) size (7.00, 8.65, 6.00)
+retaining_wall_corner  [prop]  tris=132/800  lod=0 bevel=True
+  bbox min (-0.36, 0.00, -1.00) max (1.00, 1.62, 0.36)  size (1.36, 1.62, 1.36)
+  grounded=True  front=+Z n/a  materials=['moss', 'stone']
+  Collider_0 center (0.35, 0.81, -0.00) size (1.30, 1.62, 0.72)
+  Collider_1 center (0.00, 0.81, -0.65) size (0.72, 1.62, 0.70)
 
-house_stone_d_row  [house]  tris=2148/4500  lod=0 bevel=True
-  bbox min (-3.50, 0.00, -3.35) max (3.50, 9.77, 3.95)  size (7.00, 9.77, 7.30)
-  grounded=True  front=+Z ok  materials=['brick', 'door', 'flower_a', 'flower_b', 'flower_c', 'foliage', 'gilt', 'glass_glow', 'metal', 'roof', 'stone', 'timber', 'trim', 'wall', 'wood_light']
-  Collider_0 center (0.00, 4.32, -0.00) size (7.00, 8.65, 6.00)
+stone_wall_low  [prop]  tris=130/800  lod=0 bevel=True
+  bbox min (-1.00, 0.00, -0.28) max (1.00, 1.12, 0.28)  size (2.00, 1.12, 0.56)
+  grounded=True  front=+Z n/a  materials=['moss', 'stone']
+  Collider_0 center (0.00, 0.56, -0.00) size (2.00, 1.12, 0.55)
 
-house_pastel_e  [house]  tris=3108/4500  lod=0 bevel=True
-  bbox min (-3.85, 0.00, -3.90) max (3.92, 8.97, 3.90)  size (7.77, 8.97, 7.80)
-  grounded=True  front=+Z ok  materials=['brick', 'door', 'flower_a', 'flower_b', 'flower_c', 'foliage', 'gilt', 'glass_glow', 'metal', 'roof', 'stone', 'timber', 'trim', 'wall', 'wood_light']
-  Collider_0 center (0.00, 3.97, 0.00) size (7.00, 7.95, 6.00)
+balustrade_section  [prop]  tris=204/800  lod=0 bevel=True
+  bbox min (-1.00, 0.00, -0.13) max (1.00, 1.00, 0.13)  size (2.00, 1.00, 0.26)
+  grounded=True  front=+Z n/a  materials=['moss', 'stone']
+  Collider_0 center (0.00, 0.47, -0.00) size (2.00, 0.95, 0.26)
 
-house_pastel_e_row  [house]  tris=2322/4500  lod=0 bevel=True
-  bbox min (-3.50, 0.00, -3.90) max (3.50, 8.97, 3.90)  size (7.00, 8.97, 7.80)
-  grounded=True  front=+Z ok  materials=['brick', 'door', 'flower_a', 'flower_b', 'flower_c', 'foliage', 'gilt', 'glass_glow', 'metal', 'roof', 'stone', 'timber', 'trim', 'wall', 'wood_light']
-  Collider_0 center (0.00, 3.97, -0.00) size (7.00, 7.95, 6.00)
+fence_slats  [prop]  tris=168/800  lod=0 bevel=True
+  bbox min (-1.00, 0.00, -0.09) max (1.00, 1.30, 0.05)  size (2.00, 1.30, 0.14)
+  grounded=True  front=+Z n/a  materials=['timber', 'wood_light']
+  Collider_0 center (0.00, 0.65, -0.00) size (2.00, 1.30, 0.12)
 
-house_brick_f  [house]  tris=2104/4500  lod=0 bevel=True
-  bbox min (-3.00, 0.00, -3.30) max (3.00, 10.17, 3.67)  size (6.00, 10.17, 6.97)
-  grounded=True  front=+Z ok  materials=['brick', 'door', 'flower_a', 'flower_b', 'flower_c', 'foliage', 'gilt', 'glass_glow', 'metal', 'roof', 'stone', 'timber', 'trim', 'wood_light']
-  Collider_0 center (0.00, 4.62, 0.00) size (5.00, 9.25, 6.00)
+fence_bamboo  [prop]  tris=428/800  lod=0 bevel=True
+  bbox min (-1.00, 0.00, -0.05) max (1.00, 1.25, 0.09)  size (2.00, 1.25, 0.14)
+  grounded=True  front=+Z n/a  materials=['foliage', 'timber', 'wood_light']
+  Collider_0 center (0.00, 0.60, -0.00) size (2.00, 1.20, 0.14)
 
-house_brick_f_row  [house]  tris=1598/4500  lod=0 bevel=True
-  bbox min (-2.50, 0.00, -3.30) max (2.50, 10.17, 3.67)  size (5.00, 10.17, 6.97)
-  grounded=True  front=+Z ok  materials=['brick', 'door', 'flower_a', 'flower_b', 'flower_c', 'foliage', 'gilt', 'glass_glow', 'metal', 'roof', 'stone', 'timber', 'trim', 'wall', 'wood_light']
-  Collider_0 center (0.00, 4.62, -0.00) size (5.00, 9.25, 6.00)
+paper_lantern_hanging  [prop]  tris=192/800  lod=0 bevel=True  attach
+  bbox min (-0.21, -0.90, -0.21) max (0.21, 0.00, 0.21)  size (0.41, 0.90, 0.41)
+  grounded=False  front=+Z n/a  materials=['lantern', 'timber', 'trim']
 
-house_cottage_row  [house]  tris=2342/4500  lod=0 bevel=True
-  bbox min (-3.00, 0.00, -3.40) max (3.00, 8.02, 3.40)  size (6.00, 8.02, 6.80)
-  grounded=True  front=+Z ok  materials=['brick', 'door', 'flower_a', 'flower_b', 'flower_c', 'foliage', 'gilt', 'glass_glow', 'metal', 'roof', 'stone', 'timber', 'trim', 'wall', 'wood_light']
-  Collider_0 center (0.00, 3.50, -0.00) size (6.00, 7.00, 5.00)
+lantern_string  [prop]  tris=684/800  lod=0 bevel=True  attach
+  bbox min (-1.50, -0.95, -0.18) max (1.50, 0.01, 0.18)  size (3.00, 0.96, 0.35)
+  grounded=False  front=+Z n/a  materials=['lantern', 'timber', 'trim']
 
-house_arch_row  [house]  tris=2718/4500  lod=0 bevel=True
-  bbox min (-2.50, 0.00, -3.35) max (2.50, 11.67, 3.90)  size (5.00, 11.67, 7.25)
-  grounded=True  front=+Z ok  materials=['brick', 'door', 'flower_a', 'flower_b', 'flower_c', 'foliage', 'gilt', 'glass_glow', 'metal', 'roof', 'stone', 'timber', 'trim', 'wall', 'wood_light']
-  Collider_0 center (0.00, 5.28, -0.00) size (5.00, 10.55, 6.00)
+stone_lantern  [prop]  tris=178/800  lod=0 bevel=True
+  bbox min (-0.40, 0.00, -0.35) max (0.40, 1.49, 0.35)  size (0.80, 1.49, 0.69)
+  grounded=True  front=+Z ok  materials=['glass_glow', 'moss', 'stone']
+  Collider_0 center (0.00, 0.70, -0.00) size (0.70, 1.40, 0.70)
 
-house_corner_g  [house]  tris=4356/4500  lod=0 bevel=True
-  bbox min (-4.04, 0.00, -3.90) max (3.95, 8.97, 4.04)  size (7.99, 8.97, 7.94)
-  grounded=True  front=+Z ok  materials=['brick', 'door', 'flower_a', 'flower_b', 'flower_c', 'foliage', 'gilt', 'glass_glow', 'metal', 'roof', 'stone', 'timber', 'trim', 'wall', 'wood_light']
-  Collider_0 center (0.30, 3.88, 1.20) size (6.60, 7.75, 3.60)
-  Collider_1 center (-1.20, 3.88, -2.10) size (3.60, 7.75, 3.00)
-  Collider_2 center (-3.00, 3.03, 3.00) size (1.60, 6.05, 1.60)
+wall_lamp_small  [prop]  tris=100/800  lod=0 bevel=True  attach
+  bbox min (-0.11, 0.00, -0.00) max (0.11, 0.42, 0.39)  size (0.22, 0.42, 0.39)
+  grounded=True  front=+Z ok  materials=['glass_glow', 'metal']
 
-house_passage_h  [house]  tris=3042/4500  lod=0 bevel=True
-  bbox min (-4.55, 0.00, -3.90) max (4.41, 8.82, 4.30)  size (8.96, 8.82, 8.20)
-  grounded=True  front=+Z ok  materials=['brick', 'door', 'flower_a', 'flower_b', 'flower_c', 'foliage', 'gilt', 'glass_glow', 'metal', 'roof', 'stone', 'timber', 'trim', 'wall', 'wood_light']
-  Collider_0 center (-2.60, 3.90, -0.00) size (2.80, 7.80, 6.00)
-  Collider_1 center (2.60, 3.90, -0.00) size (2.80, 7.80, 6.00)
-  Collider_2 center (0.00, 5.20, 0.20) size (2.40, 5.20, 6.40)
+utility_pole  [prop]  tris=116/800  lod=0 bevel=True
+  bbox min (-0.90, 0.00, -0.18) max (0.90, 7.00, 0.18)  size (1.80, 7.00, 0.36)
+  grounded=True  front=+Z n/a  materials=['metal', 'stone', 'timber']
+  Collider_0 center (0.00, 3.50, -0.00) size (0.30, 7.00, 0.30)
 
-gate_tower  [landmark]  tris=1246/3500  lod=0 bevel=True
-  bbox min (-1.90, 0.00, -1.90) max (1.90, 9.32, 2.15)  size (3.80, 9.32, 4.05)
-  grounded=True  front=+Z ok  materials=['door', 'gilt', 'glass_glow', 'metal', 'roof', 'sign', 'stone', 'timber', 'trim', 'wall']
-  Collider_0 center (0.00, 4.50, -0.00) size (3.00, 9.00, 3.00)
+wire_span_10m  [prop]  tris=120/800  lod=0 bevel=True  attach
+  bbox min (-5.00, -0.47, -0.02) max (5.00, 0.02, 0.02)  size (10.01, 0.48, 0.04)
+  grounded=False  front=+Z n/a  materials=['metal']
 
-entrance_german  [entrance]  tris=4886/9000  lod=0 bevel=True
-  bbox min (-6.10, 0.00, -4.80) max (6.10, 9.57, 5.30)  size (12.20, 9.57, 10.10)
-  grounded=True  front=+Z ok  materials=['brick', 'door', 'flower_a', 'flower_b', 'flower_c', 'foliage', 'frontage', 'gilt', 'glass_glow', 'metal', 'roof', 'sign', 'stone', 'timber', 'trim', 'wall', 'wood_light']
-  Collider_0 center (0.00, 4.40, -0.00) size (11.00, 8.80, 8.00)
+noren_curtain  [prop]  tris=60/800  lod=0 bevel=True  attach
+  bbox min (-0.70, -0.80, -0.03) max (0.70, 0.00, 0.03)  size (1.40, 0.80, 0.06)
+  grounded=False  front=+Z n/a  materials=['cloth', 'sign', 'timber']
+
+ac_unit  [prop]  tris=114/800  lod=0 bevel=True  attach
+  bbox min (-0.45, -0.12, -0.01) max (0.45, 0.32, 0.31)  size (0.90, 0.44, 0.32)
+  grounded=False  front=+Z n/a  materials=['metal', 'wall']
+
+shop_awning_green  [prop]  tris=72/800  lod=0 bevel=True  attach
+  bbox min (-1.20, -0.22, -0.05) max (1.20, 0.62, 1.05)  size (2.40, 0.84, 1.09)
+  grounded=False  front=+Z n/a  materials=['cloth', 'trim']
+
+sign_board_a  [prop]  tris=72/800  lod=0 bevel=True  attach
+  bbox min (-0.26, -0.04, -0.00) max (0.26, 1.14, 0.11)  size (0.52, 1.18, 0.11)
+  grounded=False  front=+Z n/a  materials=['metal', 'sign', 'timber']
+
+sign_board_b  [prop]  tris=84/800  lod=0 bevel=True  attach
+  bbox min (-0.64, -0.04, -0.00) max (0.64, 0.49, 0.11)  size (1.28, 0.53, 0.11)
+  grounded=False  front=+Z n/a  materials=['metal', 'sign', 'timber']
+
+mailbox  [prop]  tris=76/800  lod=0 bevel=True
+  bbox min (-0.17, 0.00, -0.11) max (0.17, 1.40, 0.12)  size (0.34, 1.40, 0.23)
+  grounded=True  front=+Z n/a  materials=['cloth', 'timber']
+  Collider_0 center (0.00, 0.70, -0.00) size (0.40, 1.40, 0.30)
+
+vending_machine  [prop]  tris=188/800  lod=0 bevel=True
+  bbox min (-0.40, 0.00, -0.30) max (0.40, 1.80, 0.37)  size (0.80, 1.80, 0.67)
+  grounded=True  front=+Z ok  materials=['cloth', 'flower_a', 'flower_b', 'foliage', 'gilt', 'glass_glow', 'metal', 'timber', 'wall']
+  Collider_0 center (0.00, 0.90, -0.00) size (0.80, 1.80, 0.60)
+
+bonsai_pot  [prop]  tris=268/800  lod=0 bevel=True
+  bbox min (-0.39, 0.00, -0.30) max (0.51, 1.25, 0.30)  size (0.90, 1.25, 0.60)
+  grounded=True  front=+Z n/a  materials=['foliage', 'stone', 'timber']
+  Collider_0 center (0.00, 0.22, -0.00) size (0.60, 0.45, 0.60)
+
+potted_plant_a  [prop]  tris=200/800  lod=0 bevel=True
+  bbox min (-0.41, 0.00, -0.43) max (0.43, 1.52, 0.43)  size (0.84, 1.52, 0.85)
+  grounded=True  front=+Z n/a  materials=['foliage', 'trim']
+  Collider_0 center (0.00, 0.45, -0.00) size (0.55, 0.90, 0.55)
+
+potted_plant_b  [prop]  tris=184/800  lod=0 bevel=True
+  bbox min (-0.41, 0.00, -0.44) max (0.44, 1.40, 0.43)  size (0.85, 1.40, 0.87)
+  grounded=True  front=+Z n/a  materials=['foliage', 'trim']
+  Collider_0 center (0.00, 0.55, -0.00) size (0.60, 1.10, 0.60)
+
+hydrangea_bush  [prop]  tris=196/800  lod=0 bevel=True
+  bbox min (-0.82, -0.06, -0.58) max (0.90, 1.07, 0.67)  size (1.72, 1.13, 1.25)
+  grounded=False  front=+Z n/a  materials=['flower_a', 'flower_b', 'flower_c', 'foliage']
+  Collider_0 center (0.00, 0.47, -0.00) size (1.30, 0.95, 1.30)
+
+fern_cluster  [prop]  tris=192/800  lod=0 bevel=True
+  bbox min (-0.61, 0.00, -0.60) max (0.61, 1.25, 0.61)  size (1.22, 1.25, 1.21)
+  grounded=True  front=+Z n/a  materials=['foliage', 'moss']
+
+bamboo_clump  [prop]  tris=552/800  lod=0 bevel=True
+  bbox min (-0.68, 0.00, -0.46) max (0.68, 5.71, 0.68)  size (1.36, 5.71, 1.14)
+  grounded=True  front=+Z n/a  materials=['foliage', 'moss']
+  Collider_0 center (0.00, 2.00, -0.00) size (0.70, 4.00, 0.70)
+
+ivy_panel  [prop]  tris=344/800  lod=0 bevel=True  attach
+  bbox min (-1.25, -0.23, -0.15) max (1.20, 2.78, 0.44)  size (2.45, 3.01, 0.59)
+  grounded=False  front=+Z n/a  materials=['foliage', 'moss']
+
+tree_pine_niwaki  [prop]  tris=408/1200  lod=0 bevel=True
+  bbox min (-2.13, -0.03, -1.44) max (2.45, 5.54, 1.31)  size (4.58, 5.57, 2.75)
+  grounded=True  front=+Z n/a  materials=['foliage', 'timber']
+  Collider_0 center (0.00, 1.50, -0.00) size (0.60, 3.00, 0.60)
+
+tree_maple  [prop]  tris=376/1200  lod=0 bevel=True
+  bbox min (-2.80, 0.00, -2.63) max (2.93, 6.62, 2.59)  size (5.73, 6.62, 5.21)
+  grounded=True  front=+Z n/a  materials=['foliage', 'timber']
+  Collider_0 center (0.00, 1.30, -0.00) size (0.50, 2.60, 0.50)
+
+tree_plane_tall  [prop]  tris=544/1200  lod=0 bevel=True
+  bbox min (-5.84, 0.00, -5.75) max (6.12, 14.36, 5.78)  size (11.96, 14.36, 11.53)
+  grounded=True  front=+Z n/a  materials=['foliage', 'moss', 'timber', 'wood_light']
+  Collider_0 center (0.00, 4.00, -0.00) size (0.80, 8.00, 0.80)
+
+tree_blossom  [prop]  tris=388/1200  lod=0 bevel=True
+  bbox min (-2.78, 0.00, -2.58) max (2.92, 6.14, 2.69)  size (5.70, 6.14, 5.27)
+  grounded=True  front=+Z n/a  materials=['flower_b', 'timber']
+  Collider_0 center (0.00, 1.20, -0.00) size (0.50, 2.40, 0.50)
+
+torii_small  [prop]  tris=160/800  lod=0 bevel=True
+  bbox min (-1.50, 0.00, -0.24) max (1.50, 3.32, 0.24)  size (3.00, 3.32, 0.48)
+  grounded=True  front=+Z n/a  materials=['cloth', 'sign', 'stone', 'timber']
+  Collider_0 center (-1.20, 1.50, -0.00) size (0.40, 3.00, 0.40)
+  Collider_1 center (1.20, 1.50, -0.00) size (0.40, 3.00, 0.40)
+
+pavilion_small  [landmark]  tris=346/3500  lod=0 bevel=True
+  bbox min (-3.28, 0.00, -3.28) max (3.28, 4.95, 3.28)  size (6.57, 4.95, 6.57)
+  grounded=True  front=+Z n/a  materials=['gilt', 'moss', 'roof', 'stone', 'timber', 'wood_light']
+  Collider_0 center (-1.60, 1.40, 1.60) size (0.30, 2.80, 0.30)
+  Collider_1 center (-1.60, 1.40, -1.60) size (0.30, 2.80, 0.30)
+  Collider_2 center (1.60, 1.40, 1.60) size (0.30, 2.80, 0.30)
+  Collider_3 center (1.60, 1.40, -1.60) size (0.30, 2.80, 0.30)
+
+fishing_boat_small  [boat]  tris=290/800  lod=0 bevel=True
+  bbox min (-1.11, 0.00, -2.26) max (1.11, 2.00, 2.10)  size (2.23, 2.00, 4.36)
+  grounded=True  front=+Z ok  materials=['door', 'gilt', 'glass_glow', 'roof', 'timber', 'trim', 'wall', 'wood_light']
+  Collider_0 center (0.00, 0.45, -0.00) size (1.70, 0.90, 4.20)
+
+house_wood_a  [house]  tris=2410/4500  lod=0 bevel=True
+  bbox min (-4.10, -1.60, -4.20) max (4.10, 8.15, 4.20)  size (8.20, 9.75, 8.40)
+  grounded=False  front=+Z ok  materials=['door', 'gilt', 'roof', 'stone', 'timber', 'wall']
+  Collider_0 center (0.00, 3.75, -0.00) size (7.00, 7.50, 6.00)
+
+house_wood_a_row  [house]  tris=2018/4500  lod=0 bevel=True
+  bbox min (-3.50, -1.60, -4.20) max (3.50, 8.05, 4.20)  size (7.00, 9.65, 8.40)
+  grounded=False  front=+Z ok  materials=['door', 'gilt', 'roof', 'stone', 'timber', 'wall']
+  Collider_0 center (0.00, 3.75, -0.00) size (7.00, 7.50, 6.00)
+
+house_wood_b  [house]  tris=2552/4500  lod=0 bevel=True
+  bbox min (-4.50, -1.60, -3.90) max (4.50, 8.55, 4.20)  size (9.00, 10.15, 8.10)
+  grounded=False  front=+Z ok  materials=['door', 'gilt', 'roof', 'stone', 'timber', 'wall', 'wood_light']
+  Collider_0 center (0.00, 3.95, -0.00) size (7.00, 7.90, 6.00)
+
+house_wood_b_row  [house]  tris=2004/4500  lod=0 bevel=True
+  bbox min (-3.50, -1.60, -3.90) max (3.50, 8.53, 4.20)  size (7.00, 10.13, 8.10)
+  grounded=False  front=+Z ok  materials=['door', 'gilt', 'roof', 'stone', 'timber', 'wall', 'wood_light']
+  Collider_0 center (0.00, 3.95, -0.00) size (7.00, 7.90, 6.00)
+
+house_brick_c  [house]  tris=4438/4500  lod=1 bevel=True
+  bbox min (-3.70, -1.60, -3.50) max (3.70, 11.05, 3.90)  size (7.40, 12.65, 7.40)
+  grounded=False  front=+Z ok  materials=['brick', 'door', 'gilt', 'glass_glow', 'metal', 'roof', 'stone', 'timber', 'trim', 'wall']
+  Collider_0 center (0.00, 5.20, -0.00) size (6.00, 10.40, 6.00)
+
+house_brick_c_row  [house]  tris=3766/4500  lod=0 bevel=True
+  bbox min (-3.00, -1.60, -3.50) max (3.00, 11.03, 3.90)  size (6.00, 12.63, 7.40)
+  grounded=False  front=+Z ok  materials=['brick', 'door', 'gilt', 'glass_glow', 'metal', 'roof', 'stone', 'timber', 'trim', 'wall']
+  Collider_0 center (0.00, 5.20, -0.00) size (6.00, 10.40, 6.00)
+
+house_shop_d  [house]  tris=2308/4500  lod=0 bevel=True
+  bbox min (-4.10, -1.60, -4.20) max (4.10, 8.25, 4.20)  size (8.20, 9.85, 8.40)
+  grounded=False  front=+Z ok  materials=['cloth', 'door', 'gilt', 'glass_glow', 'roof', 'stone', 'timber', 'trim', 'wall']
+  Collider_0 center (0.00, 3.80, -0.00) size (7.00, 7.60, 6.00)
+
+house_shop_d_row  [house]  tris=1796/4500  lod=0 bevel=True
+  bbox min (-3.50, -1.60, -4.20) max (3.50, 8.15, 4.20)  size (7.00, 9.75, 8.40)
+  grounded=False  front=+Z ok  materials=['cloth', 'door', 'gilt', 'glass_glow', 'roof', 'stone', 'timber', 'trim', 'wall']
+  Collider_0 center (0.00, 3.80, -0.00) size (7.00, 7.60, 6.00)
+
+house_cottage_e  [house]  tris=2192/4500  lod=0 bevel=True
+  bbox min (-3.60, -1.60, -3.70) max (3.60, 7.15, 3.70)  size (7.21, 8.75, 7.40)
+  grounded=False  front=+Z ok  materials=['door', 'gilt', 'moss', 'roof', 'stone', 'timber', 'wall']
+  Collider_0 center (0.00, 3.25, -0.00) size (6.00, 6.50, 5.00)
+
+house_cottage_e_row  [house]  tris=1832/4500  lod=0 bevel=True
+  bbox min (-3.00, -1.60, -3.70) max (3.00, 7.05, 3.70)  size (6.00, 8.65, 7.40)
+  grounded=False  front=+Z ok  materials=['door', 'gilt', 'moss', 'roof', 'stone', 'timber', 'wall']
+  Collider_0 center (0.00, 3.25, -0.00) size (6.00, 6.50, 5.00)
+
+house_stone_f  [house]  tris=2334/4500  lod=0 bevel=True
+  bbox min (-4.40, -1.60, -3.70) max (4.40, 8.45, 3.96)  size (8.80, 10.05, 7.66)
+  grounded=False  front=+Z ok  materials=['door', 'gilt', 'moss', 'roof', 'stone', 'timber', 'wall']
+  Collider_0 center (0.00, 3.90, -0.00) size (7.00, 7.80, 6.00)
+
+house_stone_f_row  [house]  tris=1818/4500  lod=0 bevel=True
+  bbox min (-3.50, -1.60, -3.70) max (3.50, 8.43, 3.96)  size (7.00, 10.03, 7.66)
+  grounded=False  front=+Z ok  materials=['door', 'gilt', 'moss', 'roof', 'stone', 'timber', 'wall']
+  Collider_0 center (0.00, 3.90, -0.00) size (7.00, 7.80, 6.00)
+
+house_cottage_row  [house]  tris=1718/4500  lod=0 bevel=True
+  bbox min (-3.00, -1.60, -3.60) max (3.00, 7.05, 3.60)  size (6.00, 8.65, 7.20)
+  grounded=False  front=+Z ok  materials=['door', 'gilt', 'roof', 'stone', 'timber', 'wall']
+  Collider_0 center (0.00, 3.25, -0.00) size (6.00, 6.50, 5.00)
+
+house_arch_row  [house]  tris=2446/4500  lod=0 bevel=True
+  bbox min (-2.50, -1.60, -3.60) max (2.50, 10.63, 3.90)  size (5.00, 12.23, 7.50)
+  grounded=False  front=+Z ok  materials=['door', 'gilt', 'roof', 'stone', 'timber', 'wall']
+  Collider_0 center (0.00, 5.00, -0.00) size (5.00, 10.00, 6.00)
+
+house_corner_g  [house]  tris=3638/4500  lod=0 bevel=True
+  bbox min (-4.53, -1.60, -3.90) max (3.90, 7.95, 4.53)  size (8.44, 9.55, 8.44)
+  grounded=False  front=+Z ok  materials=['door', 'gilt', 'roof', 'stone', 'timber', 'wall']
+  Collider_0 center (0.30, 3.65, 1.20) size (6.60, 7.30, 3.60)
+  Collider_1 center (-1.20, 3.65, -2.10) size (3.60, 7.30, 3.00)
+  Collider_2 center (-3.00, 2.60, 3.00) size (1.80, 5.20, 1.80)
+
+house_passage_h  [house]  tris=2822/4500  lod=0 bevel=True
+  bbox min (-4.60, -1.60, -4.20) max (4.60, 8.35, 4.20)  size (9.20, 9.95, 8.40)
+  grounded=False  front=+Z ok  materials=['door', 'gilt', 'roof', 'stone', 'timber', 'wall']
+  Collider_0 center (-2.60, 3.85, -0.00) size (2.80, 7.70, 6.00)
+  Collider_1 center (2.60, 3.85, -0.00) size (2.80, 7.70, 6.00)
+  Collider_2 center (0.00, 5.15, 0.20) size (2.40, 5.10, 6.40)
+
+watch_pavilion  [landmark]  tris=1822/3500  lod=0 bevel=True
+  bbox min (-3.18, 0.00, -3.18) max (3.18, 8.86, 3.18)  size (6.37, 8.86, 6.37)
+  grounded=True  front=+Z ok  materials=['door', 'gilt', 'roof', 'stone', 'timber', 'wall']
+  Collider_0 center (0.00, 0.25, -0.00) size (5.00, 0.50, 5.00)
+  Collider_1 center (0.00, 4.10, -0.00) size (3.80, 8.20, 3.80)
+
+entrance_asia  [entrance]  tris=3924/9000  lod=0 bevel=True
+  bbox min (-7.18, -1.60, -5.68) max (7.18, 8.88, 5.68)  size (14.37, 10.48, 11.37)
+  grounded=False  front=+Z ok  materials=['door', 'gilt', 'glass_glow', 'lantern', 'roof', 'sign', 'stone', 'timber', 'trim', 'wall']
+  Collider_0 center (0.00, 4.50, -0.00) size (11.00, 9.00, 8.00)
 
 GLB shared: 38 root nodes, missing=[], without extras=[]
-  file: C:\Users\USER\OneDrive\Documents\Blender\kit_shared.glb (422036 bytes)
+  file: C:\Users\USER\OneDrive\Documents\Blender\kit_shared.glb (422304 bytes)
 
-GLB german: 10 root nodes, missing=[], without extras=[]
-  Door POSITION z range in file: 4.27 .. 4.40 (must be > 0 => faces +Z)
-  file: C:\Users\USER\OneDrive\Documents\Blender\kit_german.glb (1781200 bytes)
+GLB asia_props: 38 root nodes, missing=[], without extras=[]
+  file: C:\Users\USER\OneDrive\Documents\Blender\kit_asia_props.glb (530040 bytes)
 
-GLB german_rows: 8 root nodes, missing=[], without extras=[]
-  file: C:\Users\USER\OneDrive\Documents\Blender\kit_german_rows.glb (1093504 bytes)
+GLB asia: 10 root nodes, missing=[], without extras=[]
+  Door POSITION z range in file: 3.56 .. 3.58 (must be > 0 => faces +Z)
+  file: C:\Users\USER\OneDrive\Documents\Blender\kit_asia.glb (1491824 bytes)
+
+GLB asia_rows: 8 root nodes, missing=[], without extras=[]
+  file: C:\Users\USER\OneDrive\Documents\Blender\kit_asia_rows.glb (902932 bytes)
 TOTAL kit_shared: 7098 tris (limit 40000) ok
-TOTAL kit_german: 31734 tris (limit 45000) ok
-TOTAL kit_german_rows: 19158 tris (limit 45000) ok
+TOTAL kit_asia_props: 8756 tris (limit 45000) ok
+TOTAL kit_asia: 28440 tris (limit 45000) ok
+TOTAL kit_asia_rows: 17398 tris (limit 45000) ok
 
-Roots that needed reduced detail to meet their budget: none
+Roots that needed reduced detail to meet their budget: ['house_brick_c']
