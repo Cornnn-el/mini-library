@@ -3,6 +3,8 @@ import { COLLIDERS, DOOR, EXIT_SPAWN } from './layout';
 import { CollisionWorld } from './town/collide';
 import type { Town } from './town/generate';
 import { makeObb } from './town/obb';
+import { FLAT_TERRAIN } from './terrain/heightmodel';
+import type { Terrain } from './terrain/spec';
 
 /** What the player, camera and HUD need to know about whichever world is on screen. Mutated in place, never replaced. */
 export interface Active {
@@ -13,6 +15,8 @@ export interface Active {
   spawn: { x: number; z: number; yaw: number };
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   town: Town | null;
+  /** Ground height model; the shared flat one (y = 0) for the street, the sea and flat towns. */
+  terrain: Terrain;
 }
 
 /** The original straight street: AABBs turned into boxes, with the old rectangle clamp as its boundary. */
@@ -23,7 +27,7 @@ export function streetActive(): Active {
   }
   return {
     kind: 'street', world, door: { ...DOOR }, exit: { x: EXIT_SPAWN.x, z: EXIT_SPAWN.z, yaw: 0 },
-    spawn: { x: 0, z: 12, yaw: 0 }, bounds: { ...BOUNDS }, town: null,
+    spawn: { x: 0, z: 12, yaw: 0 }, bounds: { ...BOUNDS }, town: null, terrain: FLAT_TERRAIN,
   };
 }
 
@@ -31,7 +35,7 @@ export function townActive(t: Town): Active {
   const b = SAFE_BOUNDS * KIT_SCALE;
   return {
     kind: 'town', world: t.world, door: t.door, exit: t.exit, spawn: t.spawn,
-    bounds: { minX: -b, maxX: b, minZ: -b, maxZ: b }, town: t,
+    bounds: { minX: -b, maxX: b, minZ: -b, maxZ: b }, town: t, terrain: t.terrain,
   };
 }
 
@@ -39,7 +43,7 @@ export function townActive(t: Town): Active {
 export function emptyActive(): Active {
   return {
     kind: 'none', world: new CollisionWorld(4), door: { x: 1e6, z: 1e6 }, exit: { x: 0, z: 0, yaw: 0 },
-    spawn: { x: 0, z: 0, yaw: 0 }, bounds: { minX: -1e6, maxX: 1e6, minZ: -1e6, maxZ: 1e6 }, town: null,
+    spawn: { x: 0, z: 0, yaw: 0 }, bounds: { minX: -1e6, maxX: 1e6, minZ: -1e6, maxZ: 1e6 }, town: null, terrain: FLAT_TERRAIN,
   };
 }
 

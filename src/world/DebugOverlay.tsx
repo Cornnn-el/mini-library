@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { active } from './active';
 import { debugStats, playerPos, view } from './shared';
-import { BOAT, ISLAND_RING_RADIUS, PLAYER_RADIUS, SEA } from '../config';
+import { BOAT, ISLAND_RING_RADIUS, MAX_SLOPE_DEG, PLAYER_RADIUS, SEA, SEA_LEVEL, SHORE_BAND } from '../config';
 import { useApp } from '../store/app';
 import { boat, seaData } from '../sea/state';
 
@@ -47,6 +47,27 @@ export function DebugOverlay() {
       const X = (x: number) => (x - playerPos.x + RANGE) * k, Z = (z: number) => (z - playerPos.z + RANGE) * k;
       c.clearRect(0, 0, SIZE, SIZE);
       c.fillStyle = 'rgba(20,20,28,0.78)'; c.fillRect(0, 0, SIZE, SIZE);
+      const T = active.terrain;
+      if (!T.flat) { // height colors, 1 m contours, stairs (yellow), cells the player cannot walk onto (red)
+        const CELL = 4, N = SIZE / CELL, tanMax = Math.tan((MAX_SLOPE_DEG * Math.PI) / 180);
+        const hs = (i: number, j: number) => T.groundHeight(playerPos.x - RANGE + ((i + 0.5) * 2 * RANGE) / N, playerPos.z - RANGE + ((j + 0.5) * 2 * RANGE) / N);
+        let prev: number[] = [];
+        for (let j = 0; j < N; j++) {
+          const row: number[] = [];
+          for (let i = 0; i < N; i++) {
+            const x = playerPos.x - RANGE + ((i + 0.5) * 2 * RANGE) / N, z = playerPos.z - RANGE + ((j + 0.5) * 2 * RANGE) / N;
+            const y = hs(i, j);
+            row.push(Math.floor(y));
+            const v = Math.max(0, Math.min(1, (y + 1) / 11));
+            c.fillStyle = y < SEA_LEVEL + SHORE_BAND ? '#27466b' : `rgb(${Math.round(60 + v * 150)},${Math.round(110 + v * 70)},${Math.round(70 + v * 60)})`;
+            c.fillRect(i * CELL, j * CELL, CELL, CELL);
+            if (T.onStairs(x, z)) { c.fillStyle = 'rgba(255,224,60,0.8)'; c.fillRect(i * CELL, j * CELL, CELL, CELL); }
+            else if (y >= SEA_LEVEL + SHORE_BAND && T.slope(x, z) > tanMax) { c.fillStyle = 'rgba(230,50,50,0.55)'; c.fillRect(i * CELL, j * CELL, CELL, CELL); }
+            if ((i && row[i] !== row[i - 1]) || (prev.length && row[i] !== prev[i])) { c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(i * CELL, j * CELL, CELL, CELL); }
+          }
+          prev = row;
+        }
+      }
       const town = active.town;
       if (town) {
         c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 1;
@@ -71,7 +92,8 @@ export function DebugOverlay() {
       c.strokeStyle = '#fff'; c.beginPath(); c.moveTo(X(playerPos.x), Z(playerPos.z));
       c.lineTo(X(playerPos.x - Math.sin(view.yaw) * 3), Z(playerPos.z - Math.cos(view.yaw) * 3)); c.stroke();
       const s = debugStats;
-      setLine(`tris ${s.triangles.toLocaleString('en')} · calls ${s.calls} · colliders ${s.colliders} · ${s.fps} fps`);
+      const ter = T.flat ? '' : ` · y ${playerPos.y.toFixed(2)} ground ${T.groundHeight(playerPos.x, playerPos.z).toFixed(2)} ${T.kind(playerPos.x, playerPos.z)}`;
+      setLine(`tris ${s.triangles.toLocaleString('en')} · calls ${s.calls} · colliders ${s.colliders} · ${s.fps} fps${ter}`);
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);

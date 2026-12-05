@@ -167,3 +167,23 @@ export const SEA = {
   /** Boat sits this high above the water line at rest, and the character stands on its floor. */
   deckY: 0.32,
 } as const;
+
+/** Terrain (9B-2a). Heights are world meters; the German town has no terrain section and stays flat at y = 0. */
+export const SEA_LEVEL = -0.35;
+/** Ground below SEA_LEVEL + this is water or shore and cannot be walked on. */
+export const SHORE_BAND = 0.1;
+export const MAX_SLOPE_DEG = 35;
+/** A height jump bigger than this inside one movement sub-step blocks like a wall. */
+export const STEP_UP_MAX = 0.5;
+/** Walking speed is multiplied by 1 - SLOPE_SPEED * slope (slope = rise/run along the move), kept within +-10 %. */
+export const SLOPE_SPEED = 0.12;
+/** Player height smoothing time (critically damped, seconds). */
+export const Y_SMOOTH_TIME = 0.08;
+/** The camera stays at least this far above the ground. */
+export const CAMERA_GROUND_CLEAR = 0.4;
+/** A collider whose top is lower than the feet by more than this no longer blocks (a roof far below a terrace). */
+export const COLLIDER_BELOW_TOL = 0.3;
+export const STAIRS_DEFAULT = { rise: 0.18, tread: 0.35 } as const;
+export const TERRAIN_MESH = { chunk: 16, coarse: 1, fine: 0.5, relief: 0.35, maxTriangles: 60000, skirt: 0.6 } as const;
+/** Largest height difference (m) across a footprint for generated placements (houses hide a little under their stone skirt). */
+export const TERRAIN_PLACE = { building: 0.5, wall: 1.2, prop: 0.9 } as const;

@@ -154,3 +154,19 @@ Walk to the pulsing cyan circle at the end of the pier and press E to set sail. 
 **Reload** always starts in the active island's town at its start point. F2 also works at sea (shore circles, dock zones, slot ring, boat, speed, triangles and draw calls).
 
 Code lives in `src/sea/`. Pure logic (boat physics, shore sliding, soft boundary, slots, layout, mode state machine, compass, proxy budget, dispose helper) has unit tests; the 3D parts were checked in a browser.
+
+## Phase 9B-2a: terrain elevation foundation
+
+Towns can now have ground that is not flat. The German town does not use it: its terrain is the shared flat model (y is exactly 0 everywhere), every terrain code path is skipped for it, and its generated output (placed list, colliders, spawn, door, validation report) is byte-identical to Phase 9A-1.
+
+**Height model** (`src/world/terrain/`). A layout may carry an optional `terrain` section, authored in world meters (the town scale is assumed to be 1). `groundHeight(x, z)`, `kind(x, z)`, `slope`, `normal` and `onStairs` come from one compiled model. Features are applied in this priority: stairs, then terraces, then lane profiles, then hills, then the base height. Stairs are a linear ramp from the bottom level to the top level (the steps themselves are only visual, treads sit at the ramp height of their middle). A terrace is a flat plateau whose edge is either a cliff (a 0.3 m band) or a smooth slope. Lane profiles follow a monotone curve along the lane and stay level across its width. Outside the island outline the ground drops to -3 m over 1.5 m, except under the walkable pier deck. Sea level is -0.35; ground below sea level plus 0.1 m is water and cannot be walked on.
+
+**Walking.** The player's feet follow the ground with a critically damped smoothing of about 0.08 s (a respawn or teleport snaps instead). Steps up of more than 0.5 m, slopes steeper than 35 degrees (stairs excepted) and shore cells block movement, and a blocked move slides along the obstacle. Speed changes by at most 10 % on slopes. Colliders carry a height range, so a wall on a terrace above or below the player's feet is ignored. Placed items take `y: 'ground' | number` and `snap: 'terrace'`; the spawn circle, the library door and the exit use the terrain height. The pier deck stays at y = 0.
+
+**Camera.** The pivot follows the smoothed feet height. The orbit ray is marched against the height field (0.2 m steps with bisection) in addition to the 3D box test, and the camera is kept at least 0.4 m above the ground. First person puts the eye 1.5 m above the feet.
+
+**Mesh.** `TownGround` draws a terrain town as chunks of 16 m with a 1 m grid, or a 0.5 m grid near stairs, terraces, lane profiles and steep ground. The planner stays within 60,000 triangles by dropping the calmest fine chunks to the coarse grid. Chunk borders have small skirts so differing resolutions never show cracks. The shader keeps the road and grass mask and the theme colors, and turns steep ground into rock using two vertical projections, so cliffs and banks are never smeared top-down textures. Flat towns keep the original plane.
+
+**Dev only.** `?layout=hilltest` (only in the dev server) loads a test island with four terraces, stairs between them, a cliff, a steep bank, a hill lookout and a quay. Its stairs and retaining walls are placeholder boxes with no colliders. F2 shows a height map with contours, stairs (yellow), cells the player cannot enter (red), and the player's y, ground y and feature kind.
+
+**Validation.** `validateTown` checks a terrain town with a flood fill at 0.5 m cells (no walkable cell under water, every `mustReach` point reachable, nothing leaks out of the island), the stairs rise per step, and that every cliff terrace edge is closed by actually walking toward it.

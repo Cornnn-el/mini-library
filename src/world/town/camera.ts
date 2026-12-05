@@ -1,4 +1,6 @@
 import { CAMERA_MAX_RAISE_DEG } from '../../config';
+import type { Terrain } from '../terrain/spec';
+import { terrainClearDist } from '../terrain/cameraclear';
 import type { CollisionWorld } from './collide';
 
 export const CAMERA_PAD = 0.3;
@@ -6,14 +8,16 @@ const PITCH_STEP = 0.05;
 const PITCH_MAX = 1.4;
 
 /** Clear distance (0..dist) along the orbit ray from the target before it touches a padded box. */
-export function safeCameraDist(w: CollisionWorld, tx: number, ty: number, tz: number, yaw: number, pitch: number, dist: number) {
+export function safeCameraDist(w: CollisionWorld, tx: number, ty: number, tz: number, yaw: number, pitch: number, dist: number, terrain?: Terrain) {
   const cp = Math.cos(pitch);
   const t = w.castSegment(
     tx, ty, tz,
     tx + Math.sin(yaw) * cp * dist, ty + Math.sin(pitch) * dist, tz + Math.cos(yaw) * cp * dist,
     CAMERA_PAD,
   );
-  return dist * t;
+  let d = dist * t;
+  if (terrain && !terrain.flat) d = Math.min(d, terrainClearDist(terrain, tx, ty, tz, yaw, pitch, d)); // never below the ground, never inside a cliff
+  return d;
 }
 const MIN_FALLBACK = 0.35;
 
@@ -26,15 +30,16 @@ export function solveCamera(
   w: CollisionWorld, tx: number, ty: number, tz: number,
   yaw: number, pitch: number, dist: number, minDist: number,
   out: { dist: number; pitch: number },
+  terrain?: Terrain,
 ) {
   const lo = Math.min(minDist, dist);
-  let d = safeCameraDist(w, tx, ty, tz, yaw, pitch, dist);
+  let d = safeCameraDist(w, tx, ty, tz, yaw, pitch, dist, terrain);
   if (d >= lo) { out.dist = Math.min(d, dist); out.pitch = pitch; return out; }
   const top = Math.min(PITCH_MAX, pitch + (CAMERA_MAX_RAISE_DEG * Math.PI) / 180);
   let bestD = d, bestP = pitch;
   for (let p = pitch + PITCH_STEP; p <= top + 1e-9; p += PITCH_STEP) {
     const pp = Math.min(p, top);
-    d = safeCameraDist(w, tx, ty, tz, yaw, pp, dist);
+    d = safeCameraDist(w, tx, ty, tz, yaw, pp, dist, terrain);
     if (d >= lo) { out.dist = Math.min(d, dist); out.pitch = pp; return out; }
     if (d > bestD) { bestD = d; bestP = pp; }
   }

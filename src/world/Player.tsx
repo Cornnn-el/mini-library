@@ -7,7 +7,7 @@ import { boatPose } from '../sea/state';
 import { ISLAND } from '../sea/layout';
 import {
   ANIM_FADE, BOARD_RADIUS, CAMERA, CHAR_SCALE, ENTER_RADIUS, MODEL_URL, PLAYER_RADIUS, RUN_MULT, SMOOTH_ANGLE_DEG, SMOOTH_CHARACTER,
-  SPEED, TURN_RATE,
+  SPEED, TURN_RATE, Y_SMOOTH_TIME,
 } from '../config';
 import { useApp } from '../store/app';
 import { active } from './active';
@@ -15,9 +15,14 @@ import { bodyFacing, moveVector } from './firstPerson';
 import { keys } from './input';
 import { ModelBoundary } from './ModelBoundary';
 import { fp, motion, playerPos, view } from './shared';
+import { moveOnGround, speedFactor } from './terrain/walk';
+import { smoothY, type YState } from './terrain/ysmooth';
 
 const dir = new Vector3(); // reused every frame
 const mvTmp = { x: 0, z: 0 };
+const yState: YState = { y: 0, v: 0 };
+/** Feet jump straight to the ground (spawn, teleport, respawn) so no smoothing slides through the map. */
+const snapY = (p: Vector3) => { p.y = yState.y = active.terrain.groundHeight(p.x, p.z); yState.v = 0; };
 
 /**
  * The model's combined "Idle"/"Walk" clips only move the root. The real motion lives in
@@ -89,10 +94,10 @@ export function Player() {
   const facing = useRef(active.spawn.yaw);
   const nonce = useApp((s) => s.spawnNonce);
   useEffect(() => {
-    playerPos.set(active.spawn.x, 0, active.spawn.z); view.yaw = 0;
+    group.current.position.y = 0; snapY(group.current.position); playerPos.copy(group.current.position); view.yaw = 0;
     if (import.meta.env.DEV) { // test hooks: jump somewhere without walking, inspect the body
       (window as unknown as { __player: Group }).__player = group.current;
-      (window as unknown as { __teleport: (x: number, z: number) => void }).__teleport = (x, z) => { group.current.position.set(x, 0, z); playerPos.set(x, 0, z); };
+      (window as unknown as { __teleport: (x: number, z: number) => void }).__teleport = (x, z) => { group.current.position.set(x, 0, z); snapY(group.current.position); playerPos.copy(group.current.position); };
     }
   }, []);
 
@@ -106,7 +111,8 @@ export function Player() {
     group.current.rotation.set(0, 0, 0);
     if (spawnKind === 'pier') {
       const b = ISLAND.boarding;
-      group.current.position.set(b.x, 0, b.z);
+      group.current.position.set(b.x, 0, b.z); // the pier deck stays at y = 0
+      yState.y = 0; yState.v = 0;
       facing.current = -Math.PI / 2; // face the town (west)
       group.current.rotation.y = facing.current;
       view.yaw = Math.PI / 2; view.pitch = CAMERA.pitch; view.dist = CAMERA.dist; fp.pitch = 0;
@@ -114,7 +120,7 @@ export function Player() {
       return;
     }
     view.pitch = CAMERA.pitch; view.dist = CAMERA.dist;
-    group.current.position.set(active.exit.x, 0, active.exit.z);
+    group.current.position.set(active.exit.x, 0, active.exit.z); snapY(group.current.position);
     facing.current = active.exit.yaw; // faces away from the door
     group.current.rotation.y = active.exit.yaw;
     // third person: camera looks back at the door from the lane; first person: look south, away from it
@@ -147,8 +153,8 @@ export function Player() {
     const running = !!(keys.ShiftLeft || keys.ShiftRight);
     if (moving) {
       dir.normalize();
-      const step = SPEED * (running ? RUN_MULT : 1) * dt;
-      active.world.move(p, dir.x * step, dir.z * step, PLAYER_RADIUS);
+      const step = SPEED * (running ? RUN_MULT : 1) * dt * speedFactor(active.terrain, p.x, p.z, dir.x, dir.z);
+      moveOnGround(active.world, active.terrain, p, dir.x * step, dir.z * step, PLAYER_RADIUS);
     }
     // Third person: the body turns toward where it walks. First person: it always faces the view (strafing does not turn it).
     const firstPerson = app.viewMode === 'first';
@@ -162,7 +168,8 @@ export function Player() {
     const ab = active.bounds; // far safety clamp, never reached in the town
     p.x = Math.min(ab.maxX, Math.max(ab.minX, p.x));
     p.z = Math.min(ab.maxZ, Math.max(ab.minZ, p.z));
-    if (!moving) active.world.resolve(p, PLAYER_RADIUS);
+    if (!moving) active.world.resolve(p, PLAYER_RADIUS, undefined, active.terrain.groundHeight(p.x, p.z));
+    if (!active.terrain.flat) p.y = smoothY(yState, active.terrain.groundHeight(p.x, p.z), Y_SMOOTH_TIME, dt);
 
     motion.moving = moving;
     motion.running = moving && running;

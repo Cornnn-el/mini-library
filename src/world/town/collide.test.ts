@@ -59,3 +59,27 @@ describe('CollisionWorld.move', () => {
   });
   it('counts colliders', () => { const w = new CollisionWorld(4); w.add(box(0, 0, 1, 1)); w.add(box(5, 5, 1, 1)); expect(w.count).toBe(2); });
 });
+
+describe('collider height ranges (terrain)', () => {
+  const wall = (y: number) => { const w = new CollisionWorld(4); w.add(makeObb({ cx: 0, cy: 1, cz: 0, sx: 2, sy: 2, sz: 2 }, { x: 0, y, z: 0, rotY: 0, scale: 1 })); return w; };
+  it('blocks only when the feet are inside the box range (with the tolerance)', () => {
+    const w = wall(4); // box spans y 4..6
+    expect(w.blockedAt(0, 0, 0.3, 1.8, 4)).toBe(true); // feet at the bottom
+    expect(w.blockedAt(0, 0, 0.3, 1.8, 2.5)).toBe(true); // head reaches 4.3: touches the bottom
+    expect(w.blockedAt(0, 0, 0.3, 1.8, 0)).toBe(false); // standing far below: the head (1.8) stays under y0 = 4
+    expect(w.blockedAt(0, 0, 0.3, 1.8, 6.2)).toBe(true); // feet just above the top, inside the tolerance
+    expect(w.blockedAt(0, 0, 0.3, 1.8, 6.5)).toBe(false); // clearly above the roof
+  });
+  it('resolve and move honour feetY', () => {
+    const w = wall(4);
+    const hi = { x: -3, z: 0 }, lo = { x: -3, z: 0 };
+    w.move(hi, 6, 0, 0.45, 1.8, 4); w.move(lo, 6, 0, 0.45, 1.8, 0);
+    expect(hi.x).toBeLessThan(0); expect(lo.x).toBeCloseTo(3, 6);
+  });
+  it('feetY 0 keeps the old behaviour', () => {
+    const w = wall(0);
+    expect(w.blockedAt(0, 0, 0.3)).toBe(true);
+    const arch = new CollisionWorld(4); arch.add(makeObb({ cx: 0, cy: 3, cz: 0, sx: 2, sy: 2, sz: 2 }, { x: 0, y: 0, z: 0, rotY: 0, scale: 1 })); // eave from 2 to 4
+    expect(arch.blockedAt(0, 0, 0.3)).toBe(false);
+  });
+});

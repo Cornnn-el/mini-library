@@ -1,7 +1,16 @@
+import type { TerrainDef } from '../terrain/spec';
+
 /** Everything the town generator needs, in meters (+Z south, -Z north). One typed file per town = single source of truth. */
 export interface LaneDef { id: string; points: [number, number][]; width: number }
 export interface Disc { id: string; x: number; z: number; r: number }
-export interface SpecialDef { kit: string; x: number; z: number; rotDeg: number; tag?: string; y?: number; /** skip collision-free check */ force?: boolean }
+export interface SpecialDef {
+  kit: string; x: number; z: number; rotDeg: number; tag?: string;
+  /** World height of the model's origin: a number, or 'ground' (default) to sample the terrain at the footprint center. */
+  y?: number | 'ground';
+  /** 'terrace': use the level of the terrace that owns the footprint center instead of the sampled ground. */
+  snap?: 'terrace';
+  /** skip collision-free check */ force?: boolean;
+}
 export interface BoxDef { x: number; z: number; hx: number; hz: number; rotDeg?: number }
 export type EdgeStyle = 'wall' | 'quay';
 /** Island outline; each point carries the style of the edge that ends at it. */
@@ -53,6 +62,8 @@ export interface TownLayout {
   lampSpacing: number;
   doorRules: DoorRule[];
   attachRules: AttachRule[];
+  /** Optional ground elevation (hills, lane profiles, terraces, stairs). Without it the town is flat at y = 0. */
+  terrain?: TerrainDef;
   /** Local y of the pier deck / boats are tuned in the scene; kept here as data. */
   waterY: number;
 }

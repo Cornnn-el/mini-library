@@ -2,6 +2,8 @@ import { insideIsland, laneClearAt, isBuilding, type Town } from './generate';
 import { obbsOverlap } from './obb';
 import { pointAt, type PointAt } from './lanes';
 import { PLAYER_RADIUS } from '../../config';
+import { auditTerrain } from '../terrain/audit';
+import { PLAYER_TOP } from './collide';
 
 export interface Report { errors: string[]; warnings: string[]; stats: { colliders: number; reached: number; cells: number; minLaneClear: number } }
 export const MIN_LANE_CLEAR = 2.4;
@@ -23,7 +25,7 @@ export function validateTown(t: Town): Report {
 
   // 2. every lane keeps >= 2.4 m clear everywhere
   const sc: PointAt = { x: 0, z: 0, tx: 0, tz: 0, nx: 0, nz: 0 };
-  const blocked = (x: number, z: number) => t.world.blockedAt(x, z, 0);
+  const blocked = (x: number, z: number) => t.world.blockedAt(x, z, 0, PLAYER_TOP, t.terrain.groundHeight(x, z));
   let minClear = Infinity;
   for (const l of t.lanes) {
     let worst = Infinity, at = 0;
@@ -35,7 +37,15 @@ export function validateTown(t: Town): Report {
     if (worst < MIN_LANE_CLEAR * k - 0.15) errors.push(`lane ${l.def.id} clear width ${worst.toFixed(2)} m at s=${at.toFixed(1)} (< ${MIN_LANE_CLEAR})`);
   }
 
-  // 3. flood fill with the player circle: reachability and leaks
+  // 3. terrain towns: the height-aware flood fill and terrace checks live in auditTerrain
+  if (!t.terrain.flat) {
+    const a = auditTerrain(t);
+    errors.push(...a.errors); warnings.push(...a.warnings);
+    if (t.skipped.length) warnings.push(`${t.skipped.length} scatter items did not fit: ${t.skipped.join(', ')}`);
+    return { errors, warnings, stats: { colliders: t.colliders.length, reached: a.stats.reached, cells: a.stats.cells, minLaneClear: minClear } };
+  }
+
+  // flood fill with the player circle: reachability and leaks (flat towns)
   const cell = 0.25;
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const [x, z] of t.island) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }

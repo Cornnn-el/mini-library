@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { PerspectiveCamera } from 'three';
-import { CAMERA, CAMERA_MIN_CLEAR, FP_FOV, SEA, prefersReducedMotion } from '../config';
+import { CAMERA, CAMERA_GROUND_CLEAR, CAMERA_MIN_CLEAR, FP_FOV, SEA, prefersReducedMotion } from '../config';
 import { boat, seaCam } from '../sea/state';
 import { useApp } from '../store/app';
 import { active } from './active';
@@ -82,17 +82,19 @@ export function CameraRig() {
       }
       camState.dist = view.dist; camState.pitch = view.pitch;
     } else if (fp.blend < 1) {
-      solveCamera(active.world, playerPos.x, 1, playerPos.z, view.yaw, view.pitch, view.dist, CAMERA_MIN_CLEAR, goal);
+      const py = playerPos.y + 1;
+      solveCamera(active.world, playerPos.x, py, playerPos.z, view.yaw, view.pitch, view.dist, CAMERA_MIN_CLEAR, goal, active.terrain);
       stepCamera(camState, goal, dt);
       // Last line of defence: the smoothed pose must still be clear of every wall.
-      const clear = safeCameraDist(active.world, playerPos.x, 1, playerPos.z, view.yaw, camState.pitch, camState.dist);
+      const clear = safeCameraDist(active.world, playerPos.x, py, playerPos.z, view.yaw, camState.pitch, camState.dist, active.terrain);
       if (clear < camState.dist) camState.dist = clear;
     }
     const { yaw } = view, { pitch, dist } = camState;
     const tx = playerPos.x + Math.sin(yaw) * Math.cos(pitch) * dist;
     const base = playerPos.y; // 0 in towns, the deck height in the boat
-    const ty = Math.max(sea ? 0.8 : -1e9, base + 1 + Math.sin(pitch) * dist);
+    let ty = Math.max(sea ? 0.8 : -1e9, base + 1 + Math.sin(pitch) * dist);
     const tz = playerPos.z + Math.cos(yaw) * Math.cos(pitch) * dist;
+    if (!sea && !active.terrain.flat) ty = Math.max(ty, active.terrain.groundHeight(tx, tz) + CAMERA_GROUND_CLEAR);
     const eye = eyePosition(playerPos.x, playerPos.z, yaw, eyeV);
     eye.y += base;
     const look = lookDirection(yaw, fp.pitch, lookV);

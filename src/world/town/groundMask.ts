@@ -52,11 +52,11 @@ export function rasterMask(t: Town, px = 1024): MaskInfo {
       for (let i = 0; i < l.curve.xs.length; i++) (i ? tg.lineTo : tg.moveTo).call(tg, X(l.curve.xs[i]), Z(l.curve.zs[i]));
       tg.stroke();
     }
-    for (const d of [t.plaza, ...t.forecourts]) { tg.beginPath(); tg.arc(X(d.x), Z(d.z), (d.r + 0.25 * t.scale) * k, 0, 6.3); tg.fill(); }
+    for (const d of [t.plaza, ...t.forecourts]) { tg.beginPath(); tg.arc(X(d.x), Z(d.z), Math.max(0, d.r + 0.25 * t.scale) * k, 0, 6.3); tg.fill(); }
   });
   soft((tg) => {
     tg.fillStyle = 'rgb(0,255,0)';
-    tg.beginPath(); tg.arc(X(t.plaza.x), Z(t.plaza.z), (t.plaza.r - 0.4 * t.scale) * k, 0, 6.3); tg.fill();
+    tg.beginPath(); tg.arc(X(t.plaza.x), Z(t.plaza.z), Math.max(0, t.plaza.r - 0.4 * t.scale) * k, 0, 6.3); tg.fill();
   });
   g.globalCompositeOperation = 'source-over';
   return { canvas: c, minX, minZ, size };

@@ -11,6 +11,7 @@ import { DebugOverlay } from './DebugOverlay';
 import { Ground } from './Ground';
 import { bindWorldInput, clearKeys } from './input';
 import { GERMAN_LAYOUT } from './layouts/german';
+import { HILLTEST_LAYOUT } from './layouts/hilltest';
 import { Player } from './Player';
 import { Sky } from './Sky';
 import { SpawnCircle } from './SpawnCircle';
@@ -18,12 +19,15 @@ import { Street } from './Street';
 import { generateTown, type Town } from './town/generate';
 import { loadKit, type Kit } from './town/kitLoader';
 import { StatsProbe, Sun, TownScene } from './town/TownScene';
+import { TerrainDress } from './town/TerrainDress';
 import { validateTown } from './town/validate';
 import { useWorldTheme } from './useWorldTheme';
 
 /** A fresh town every time one is loaded: nothing is cached, so leaving an island really frees it. */
 function buildTown(): Town {
-  const town = generateTown(GERMAN_LAYOUT, KIT_SCALE);
+  // Dev only: ?layout=hilltest loads the terrain test island instead of the German town.
+  const hill = import.meta.env.DEV && new URLSearchParams(window.location.search).get('layout') === 'hilltest';
+  const town = generateTown(hill ? HILLTEST_LAYOUT : GERMAN_LAYOUT, KIT_SCALE);
   if (import.meta.env.DEV) {
     const r = validateTown(town);
     if (r.errors.length) console.warn('[town] layout errors', r.errors);
@@ -118,6 +122,7 @@ export function World() {
           <>
             <Sun />
             <TownScene town={phase.town} kit={phase.kit} />
+            {!phase.town.terrain.flat && <TerrainDress town={phase.town} />}
             <SpawnCircle />
             <BoardingCircle />
           </>
