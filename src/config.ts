@@ -187,3 +187,11 @@ export const STAIRS_DEFAULT = { rise: 0.18, tread: 0.35 } as const;
 export const TERRAIN_MESH = { chunk: 16, coarse: 1, fine: 0.5, relief: 0.35, maxTriangles: 60000, skirt: 0.6 } as const;
 /** Largest height difference (m) across a footprint for generated placements (houses hide a little under their stone skirt). */
 export const TERRAIN_PLACE = { building: 0.5, wall: 1.2, prop: 0.9 } as const;
+
+// ---- Phase 9B-2b ----
+/** Width (m) of the near-vertical cut between a stairs ramp and the ground beside it. */
+export const STAIR_SHOULDER = 0.6;
+/** Road material (cobbles, flagstones) is never drawn on ground steeper than this. */
+export const ROAD_MAX_SLOPE_DEG = 25;
+/** Layouts with `canopy: true` keep the third-person camera at most this far above the player's feet. */
+export const MAX_CAMERA_RISE = 4.5;

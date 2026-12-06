@@ -37,7 +37,7 @@ const smooth = (a: number, b: number, x: number) => { const t = MathUtils.clamp(
 /** One island seen from the sea: a hill, a few houses, a tower, a pier with a beacon, a dock ring and a name that fades in. */
 export function IslandProxy({ island, slot, glow, dockWorld }: { island: IslandRow; slot: number; glow: Texture; dockWorld: { x: number; z: number } }) {
   const theme = themeFor(island.themeId);
-  const data = useMemo(() => buildProxy(island.seed, SHORE_RADIUS, pierRel), [island.seed]);
+  const data = useMemo(() => buildProxy(island.seed, SHORE_RADIUS, pierRel, theme.proxyPeak), [island.seed, theme.proxyPeak]);
   const parts = useMemo(() => partGeometries(), []);
   useMemo(() => paintHill(data.hill, theme.grass), [data, theme.grass]);
   const label = useMemo(() => labelTexture(island.name), [island.name]);

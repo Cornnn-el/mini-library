@@ -10,7 +10,7 @@ import { CameraRig } from './CameraRig';
 import { DebugOverlay } from './DebugOverlay';
 import { Ground } from './Ground';
 import { bindWorldInput, clearKeys } from './input';
-import { GERMAN_LAYOUT } from './layouts/german';
+import { LAYOUTS, type LayoutId } from './layouts';
 import { HILLTEST_LAYOUT } from './layouts/hilltest';
 import { Player } from './Player';
 import { Sky } from './Sky';
@@ -18,16 +18,16 @@ import { SpawnCircle } from './SpawnCircle';
 import { Street } from './Street';
 import { generateTown, type Town } from './town/generate';
 import { loadKit, type Kit } from './town/kitLoader';
+import type { KitSetId } from './town/kitSets';
 import { StatsProbe, Sun, TownScene } from './town/TownScene';
-import { TerrainDress } from './town/TerrainDress';
 import { validateTown } from './town/validate';
 import { useWorldTheme } from './useWorldTheme';
 
 /** A fresh town every time one is loaded: nothing is cached, so leaving an island really frees it. */
-function buildTown(): Town {
-  // Dev only: ?layout=hilltest loads the terrain test island instead of the German town.
+function buildTown(id: LayoutId): Town {
+  // Dev only: ?layout=hilltest loads the terrain test island instead of the theme's town.
   const hill = import.meta.env.DEV && new URLSearchParams(window.location.search).get('layout') === 'hilltest';
-  const town = generateTown(hill ? HILLTEST_LAYOUT : GERMAN_LAYOUT, KIT_SCALE);
+  const town = generateTown(hill ? HILLTEST_LAYOUT : LAYOUTS[id], KIT_SCALE);
   if (import.meta.env.DEV) {
     const r = validateTown(town);
     if (r.errors.length) console.warn('[town] layout errors', r.errors);
@@ -35,9 +35,6 @@ function buildTown(): Town {
   }
   return town;
 }
-
-// Start downloading the kit as soon as this module loads.
-void loadKit().catch(() => { });
 
 /** `ep` is the epoch the scene was built for, so a leftover phase can never mark a newer scene as loaded. */
 type Phase = { kind: 'loading' } | { kind: 'town'; kit: Kit; town: Town; ep: number } | { kind: 'street'; ep: number } | { kind: 'sea'; kit: Kit; ep: number };
@@ -54,11 +51,14 @@ export function World() {
   // Load the scene for (scene, epoch); unload it when either changes. Only one town (or the sea) exists at a time.
   useEffect(() => {
     let dead = false;
-    loadKit()
+    const layoutId = theme.layoutId;
+    const hill = import.meta.env.DEV && new URLSearchParams(window.location.search).get('layout') === 'hilltest';
+    const set: KitSetId = scene === 'sea' ? 'sea' : hill ? HILLTEST_LAYOUT.kitSet ?? 'asia' : theme.kitSet;
+    loadKit(set)
       .then((kit) => {
-        if (dead) return;
+        if (dead) { kit.dispose(); return; }
         if (scene === 'sea') { setActive(emptyActive()); setPhase({ kind: 'sea', kit, ep: epoch }); return; }
-        const town = buildTown();
+        const town = buildTown(layoutId);
         setActive(townActive(town));
         setPhase({ kind: 'town', kit, town, ep: epoch });
       })
@@ -69,7 +69,11 @@ export function World() {
         setPhase({ kind: 'street', ep: epoch });
       });
     return () => { dead = true; setActive(emptyActive()); setPhase({ kind: 'loading' }); };
-  }, [scene, epoch]);
+  }, [scene, epoch, theme.layoutId, theme.kitSet]);
+
+  // Free the kit once its scene is gone (after React has unmounted it).
+  const kitOf = phase.kind === 'town' || phase.kind === 'sea' ? phase.kit : null;
+  useEffect(() => () => kitOf?.dispose(), [kitOf]);
 
   // Tell the fade the new scene is on screen (after React has mounted it).
   useEffect(() => {
@@ -122,7 +126,6 @@ export function World() {
           <>
             <Sun />
             <TownScene town={phase.town} kit={phase.kit} />
-            {!phase.town.terrain.flat && <TerrainDress town={phase.town} />}
             <SpawnCircle />
             <BoardingCircle />
           </>

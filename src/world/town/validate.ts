@@ -2,6 +2,8 @@ import { insideIsland, laneClearAt, isBuilding, type Town } from './generate';
 import { obbsOverlap } from './obb';
 import { pointAt, type PointAt } from './lanes';
 import { PLAYER_RADIUS } from '../../config';
+import { KIT } from './kitMeta';
+import { KIT_SETS } from './kitSets';
 import { auditTerrain } from '../terrain/audit';
 import { PLAYER_TOP } from './collide';
 
@@ -13,7 +15,8 @@ export function validateTown(t: Town): Report {
   const k = t.scale;
 
   // 1. buildings never overlap
-  const b = t.colliders.filter((c) => isBuilding(c.placed.kit));
+  const table = t.layout.kitSet ? KIT_SETS[t.layout.kitSet].table : KIT;
+  const b = t.colliders.filter((c) => isBuilding(c.placed.kit, table));
   const seen = new Set<string>();
   for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) {
     if (b[i].placed === b[j].placed) continue;
@@ -31,6 +34,7 @@ export function validateTown(t: Town): Report {
     let worst = Infinity, at = 0;
     for (let s = 0; s <= l.curve.length; s += 0.4 * k) {
       const w = laneClearAt(blocked, l.curve, s, l.half, sc);
+      if (t.terrain.onStairs(sc.x, sc.z)) continue; // a kit flight is as wide as the kit makes it (2.3 m between its side walls)
       if (w < worst) { worst = w; at = s; }
     }
     minClear = Math.min(minClear, worst);

@@ -1,7 +1,10 @@
 import { MAX_SLOPE_DEG, PLAYER_RADIUS, SEA_LEVEL, SHORE_BAND, STEP_UP_MAX } from '../../config';
 import { PLAYER_TOP } from '../town/collide';
 import { insideIsland, type Town } from '../town/generate';
+import { KIT } from '../town/kitMeta';
+import { KIT_SETS } from '../town/kitSets';
 import { distOutside, shapeBounds } from './shapes';
+import { skirtCovers } from './skirt';
 import { moveOnGround } from './walk';
 import type { Terrain } from './spec';
 
@@ -79,10 +82,19 @@ export function auditTerrain(t: Town): TerrainReport {
     for (let x = sb.x0; x <= sb.x1 && !bad; x += 0.5) for (let z = sb.z0; z <= sb.z1 && !bad; z += 0.5) {
       const d = distOutside(tr.def.shape, x, z);
       if (d < 0.5 || d > 0.9) continue; // the ring just past the near-vertical band
+      if (g.terraces.some((o) => o !== tr && Math.abs(o.def.y - tr.def.y) < 0.05 && distOutside(o.def.shape, x, z) < 1.2)) continue; // beside a linked terrace of the same height: walking round its side wall leads onto it legitimately
       if (!openOutside(g, t, tr.def.shape, x, z, tr.def.y)) continue;
       bad = [x, z];
     }
     if (bad) { stats.openEdges++; errors.push(`terrace ${tr.def.id}: edge is open at (${bad[0].toFixed(1)}, ${bad[1].toFixed(1)}), close it with a cliff or a wall`); }
+  }
+  // 4. building skirt coverage: under every house with a stone skirt the ground stays inside [y - skirt + 0.1, y + 0.05]
+  const table = t.layout.kitSet ? KIT_SETS[t.layout.kitSet].table : KIT;
+  const bad = new Set<string>();
+  for (const c of t.colliders) {
+    const p = c.placed, skirt = table[p.kit]?.skirt;
+    if (skirt === undefined || bad.has(`${p.id}`)) continue;
+    if (!skirtCovers(g, c.obb, p.y, skirt * t.scale)) { bad.add(`${p.id}`); errors.push(`building skirt coverage: ${p.kit}#${p.id} at (${p.x.toFixed(1)}, ${p.z.toFixed(1)}) y=${p.y.toFixed(2)}: ground leaves a gap or pokes through`); }
   }
   return { errors, warnings, stats };
 }

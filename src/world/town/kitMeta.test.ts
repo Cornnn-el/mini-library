@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { KIT, type KitFile } from './kitMeta';
 
-const FILES: Record<KitFile, string> = { shared: 'kit_shared', german: 'kit_german', rows: 'kit_german_rows' };
+const FILES: Partial<Record<KitFile, string>> = { shared: 'kit_shared', german: 'kit_german', rows: 'kit_german_rows' };
 
 /** The static table must match the real GLB roots (extras and Collider_n empties). */
 describe('kitMeta matches the GLB files', () => {

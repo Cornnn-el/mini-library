@@ -53,3 +53,15 @@ describe('themes', () => {
     expect(themedHouses(themeFor('german'))).toEqual(HOUSES);
   });
 });
+
+describe('theme to layout and kit set', () => {
+  it('maps every theme to its town layout and only the kit files that layout needs', () => {
+    expect(themeFor('german')).toMatchObject({ layoutId: 'german', kitSet: 'german' });
+    expect(themeFor('japan')).toMatchObject({ layoutId: 'asia', kitSet: 'asia' });
+    expect(themeFor('mediterranean')).toMatchObject({ layoutId: 'german', kitSet: 'german' });
+  });
+  it('every layout id has a layout whose own kit set matches the theme', async () => {
+    const { LAYOUTS } = await import('../world/layouts');
+    for (const t of THEMES) expect(LAYOUTS[t.layoutId].kitSet ?? 'german').toBe(t.kitSet);
+  });
+});

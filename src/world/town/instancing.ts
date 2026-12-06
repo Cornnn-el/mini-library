@@ -64,7 +64,7 @@ export function buildTownMeshes(town: Town, kit: Kit, bank: MaterialBank): Built
     }
     let parts = partCache.get(p.kit);
     if (!parts) { parts = partsOf(root); partCache.set(p.kit, parts); }
-    pos.set(p.x, p.y, p.z); q.setFromAxisAngle(UP, p.rotY); scl.setScalar(p.scale);
+    pos.set(p.x, p.y, p.z); q.setFromAxisAngle(UP, p.rotY); scl.set(p.scale * (p.stretch ?? 1), p.scale, p.scale);
     const placeM = new Matrix4().compose(pos, q, scl);
     parts.forEach((part, i) => {
       const mat = bank.get(part.mesh.material as Material, varsOf(p, false));

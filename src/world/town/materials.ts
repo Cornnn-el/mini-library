@@ -5,7 +5,7 @@ import { ROOF_VARIANTS, WALL_VARIANTS } from './generate';
 export interface MatVars { wall: number; roof: number; library: boolean }
 
 type Accent = keyof Theme['accents'];
-const ACCENTS: Accent[] = ['door', 'trim', 'timber', 'brick', 'stone', 'foliage', 'cloth', 'gilt'];
+const ACCENTS: Accent[] = ['door', 'trim', 'timber', 'brick', 'stone', 'foliage', 'cloth', 'gilt', 'moss', 'lantern'];
 
 /**
  * One material per (name, wall/roof variant), shared by every house that uses it.
@@ -44,6 +44,7 @@ export class MaterialBank {
         m.emissive.setHex(theme.light.lamp);
         m.emissiveIntensity = theme.glow;
       } else if (ACCENTS.includes(name as Accent)) {
+        if (name === 'lantern') { m.emissive.setHex(theme.accents.lantern ?? 0); m.emissiveIntensity = theme.lanternGlow; }
         const hex = theme.accents[name as Accent];
         if (hex === undefined) m.color.copy(this.base.get(key)!); else m.color.setHex(hex);
       }

@@ -80,3 +80,14 @@ describe('third-person correction limits', () => {
     expect(7 - a.dist).toBeGreaterThan(b.dist - 3);
   });
 });
+
+import { clampCanopyHeight } from './camera';
+import { MAX_CAMERA_RISE } from '../../config';
+describe('clampCanopyHeight', () => {
+  it('limits the rise above the feet, but never goes under the ground', () => {
+    expect(MAX_CAMERA_RISE).toBe(4.5);
+    expect(clampCanopyHeight(9, 2, 1, MAX_CAMERA_RISE)).toBeCloseTo(6.5);
+    expect(clampCanopyHeight(3, 2, 1, MAX_CAMERA_RISE)).toBe(3);
+    expect(clampCanopyHeight(3, 2, 5, MAX_CAMERA_RISE)).toBe(5);
+  });
+});

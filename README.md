@@ -170,3 +170,19 @@ Towns can now have ground that is not flat. The German town does not use it: its
 **Dev only.** `?layout=hilltest` (only in the dev server) loads a test island with four terraces, stairs between them, a cliff, a steep bank, a hill lookout and a quay. Its stairs and retaining walls are placeholder boxes with no colliders. F2 shows a height map with contours, stairs (yellow), cells the player cannot enter (red), and the player's y, ground y and feature kind.
 
 **Validation.** `validateTown` checks a terrain town with a flood fill at 0.5 m cells (no walkable cell under water, every `mustReach` point reachable, nothing leaks out of the island), the stairs rise per step, and that every cliff terrace edge is closed by actually walking toward it.
+
+## Phase 9B-2b: the East Asian hillside town
+
+The Japanese theme ("Misty morning") now builds its own town: a harbor at the bottom of a hill and a library at the top. You land on the same pier as on the German island, cross the quay, and climb four flights of stone stairs (ten steps each, 1.8 m of rise per flight) west and north-west through terraced lanes of row houses to the library forecourt at 7.2 m. Three side branches leave the lane: an alley on the second terrace to a landing with the watch pavilion, a lookout with a torii on the third terrace, and a hidden garden behind the passage house on the first terrace (you walk through its arch; the garden is a dead end).
+
+How it is built:
+- `src/world/layouts/asia.ts` is data only: terrain (terrace rectangles, four stair flights that use the kit stair meshes, a hill behind), lanes, specials and scatter items. `layouts/index.ts` maps a layout id to its data. `hilltest.ts` (dev only, `?layout=hilltest`) now uses the Asia kit too.
+- Every theme names its `layoutId` and `kitSet`. Only that set's GLB files are loaded, and `kit.dispose()` frees them when the island is left. The German island still loads `kit_shared`, `kit_german` and `kit_german_rows`; the Asian one loads `kit_shared`, `kit_asia_props`, `kit_asia` and `kit_asia_rows`. Each load is fresh, so one island can never free another one's meshes.
+- `kitMetaAsia.ts` is the static contract table of the Asian kit; `kitMetaAsia.test.ts` re-reads the real GLB files and fails on any difference. Stair colliders in the GLBs are one box per step band plus two narrow side walls; the loader drops the step-band boxes (a box whose x range contains x = 0) and keeps the side walls, because the terrain height model is what you walk on.
+- Retaining walls are generated along every terrace edge from the kit's wall sections (low where the ground is level or the cut is small, tall for a bigger cut). Side branches join their terraces through short link terraces at the same height; the generator leaves the wall open there.
+- Rule-driven props: pots, hydrangea and ferns at doors, hanging paper lanterns, noren and awnings on shop fronts, lantern strings across the lane, utility poles about 10 m apart with a wire span stretched to fit between two poles at the same height, plane trees along the lane, ivy on retaining walls.
+- Look fixes from 9B-2a: the ground next to a stair flight is cut steeply (`STAIR_SHOULDER`, 0.6 m); road material is never painted on ground steeper than `ROAD_MAX_SLOPE_DEG` (25); the dev placeholder stair dressing is gone; a validator rule checks that the ground under every house with a stone skirt stays inside the skirt window.
+- Under the trees the third-person camera is held to `MAX_CAMERA_RISE` (4.5 m) above the player's feet when the layout has `canopy: true`.
+- The sea silhouette of a hill island is taller (`proxyPeak` in the theme).
+
+Tests: `npx vitest run` (the Asia layout must pass the town validator and the terrain audit, including terrace closure, reachability and skirt coverage).

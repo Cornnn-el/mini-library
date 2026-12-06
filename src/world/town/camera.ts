@@ -55,3 +55,8 @@ export function stepCamera(s: { dist: number; pitch: number }, goal: { dist: num
   return s;
 }
 const CAM_IN_RATE = 10, CAM_OUT_RATE = 4, CAM_PITCH_RATE = 6;
+
+/** Under tree canopies the third-person camera may rise at most MAX_CAMERA_RISE above the player's feet, but never below `floor` (the ground at the camera). */
+export function clampCanopyHeight(ty: number, feetY: number, floor: number, rise: number): number {
+  return Math.max(floor, Math.min(ty, feetY + rise));
+}

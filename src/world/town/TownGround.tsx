@@ -1,8 +1,9 @@
 import { useEffect, useMemo } from 'react';
 import { BufferGeometry, CanvasTexture, Color, ExtrudeGeometry, Float32BufferAttribute, MeshStandardMaterial, NoColorSpace, Shape, Uint32BufferAttribute, Vector2 } from 'three';
 import { buildChunk, planChunks } from '../terrain/meshplan';
+import { ROAD_WEIGHT_GLSL } from '../terrain/roadslope';
 import type { Town } from './generate';
-import { COBBLE_TILE, GRASS_TILE, HERRING_TILE, makeCobbleTile, makeGrassTile, makeHerringboneTile } from './groundTextures';
+import { COBBLE_TILE, GRASS_TILE, HERRING_TILE, makeCobbleTile, makeFlagTile, makeGrassTile, makeHerringboneTile } from './groundTextures';
 import { maskBounds, rasterMask } from './groundMask';
 import { useWorldTheme } from '../useWorldTheme';
 
@@ -19,11 +20,11 @@ export function TownGround({ town }: { town: Town }) {
     mask.colorSpace = NoColorSpace;
     mask.flipY = false; // rows run along +z in world space
     mask.anisotropy = 4;
-    const cobble = makeCobbleTile(), herring = makeHerringboneTile(), grass = makeGrassTile();
+    const cobble = makeCobbleTile(), flag = makeFlagTile(), herring = makeHerringboneTile(), grass = makeGrassTile();
     const uniforms = {
       uMask: { value: mask }, uCobble: { value: cobble }, uHerring: { value: herring }, uGrass: { value: grass },
       uMin: { value: new Vector2(m.minX, m.minZ) }, uSize: { value: m.size },
-      uCobbleTint: { value: new Color('#ffffff') }, uGrassTint: { value: new Color('#9bb86e') },
+      uCobbleTint: { value: new Color('#ffffff') }, uRock: { value: new Color('#9f8a6f') }, uGrassTint: { value: new Color('#9bb86e') },
     };
     const terrain = !town.terrain.flat;
     const mat = new MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
@@ -38,7 +39,7 @@ varying vec3 vWPos;
 varying vec3 vWN;
 uniform sampler2D uMask, uCobble, uHerring, uGrass;
 uniform vec2 uMin; uniform float uSize;
-uniform vec3 uCobbleTint, uGrassTint;`)
+uniform vec3 uCobbleTint, uGrassTint, uRock;`)
         .replace('#include <map_fragment>', `
 vec2 muv = (vWPos.xz - uMin) / uSize;
 vec4 mk = texture2D(uMask, muv);
@@ -50,6 +51,7 @@ vec2 hp = mat2(0.7071, -0.7071, 0.7071, 0.7071) * vWPos.xz;
 vec3 hb = texture2D(uHerring, hp / ${HERRING_TILE.toFixed(1)}).rgb * uCobbleTint;
 float road = smoothstep(0.38, 0.62, mk.r + nz * 0.5);
 float plaza = smoothstep(0.38, 0.62, mk.g + nz * 0.4);
+${terrain ? `float ny = normalize(vWN).y; float roadW = ${ROAD_WEIGHT_GLSL}; road *= roadW; plaza *= roadW;` : ''}
 vec3 albedo = mix(gr, cb, road);
 albedo = mix(albedo, hb, plaza);
 albedo *= 1.0 - 0.18 * (1.0 - smoothstep(0.0, 0.5, mk.r)) * smoothstep(0.02, 0.4, mk.r); // darker verge where grass meets cobbles
@@ -57,8 +59,8 @@ ${terrain ? `
 // steep ground turns to rock; sampled on the two vertical planes so a cliff face is never a stretched top texture
 vec3 an = abs(normalize(vWN));
 vec3 rk = (texture2D(uGrass, vWPos.zy / ${GRASS_TILE.toFixed(1)}).rgb * an.x + texture2D(uGrass, vWPos.xy / ${GRASS_TILE.toFixed(1)}).rgb * an.z) / max(an.x + an.z, 0.001);
-rk = vec3(dot(rk, vec3(0.33))) * vec3(1.05, 0.9, 0.78) * 0.62;
-float steep = 1.0 - smoothstep(0.62, 0.84, normalize(vWN).y);
+rk = vec3(dot(rk, vec3(0.33))) * uRock;
+float steep = 1.0 - smoothstep(0.66, 0.92, normalize(vWN).y);
 albedo = mix(albedo, rk, steep);` : ''}
 diffuseColor.rgb *= albedo;`);
     };
@@ -76,14 +78,17 @@ diffuseColor.rgb *= albedo;`);
       geo.computeBoundingSphere();
       return { key: `${c.x0},${c.z0}`, geo };
     }) : [];
-    return { mat, uniforms, mask, cobble, herring, grass, b, cliff, chunks, terrain };
+    return { mat, uniforms, mask, cobble, flag, herring, grass, b, cliff, chunks, terrain };
   }, [town]);
 
   useEffect(() => {
     g.uniforms.uCobbleTint.value.set(theme.cobble);
+    g.uniforms.uCobble.value = theme.ground.road === 'flag' ? g.flag : g.cobble;
+    // rock: the theme's cliff color, scaled because the grass tile averages dark
+    g.uniforms.uRock.value.set(theme.ground.rock).multiplyScalar(3.3);
     g.uniforms.uGrassTint.value.set(theme.grass);
   }, [g, theme]);
-  useEffect(() => () => { g.mat.dispose(); g.mask.dispose(); g.cobble.dispose(); g.herring.dispose(); g.grass.dispose(); g.cliff.dispose(); g.chunks.forEach((c) => c.geo.dispose()); }, [g]);
+  useEffect(() => () => { g.mat.dispose(); g.mask.dispose(); g.cobble.dispose(); g.flag.dispose(); g.herring.dispose(); g.grass.dispose(); g.cliff.dispose(); g.chunks.forEach((c) => c.geo.dispose()); }, [g]);
 
   return (
     <>

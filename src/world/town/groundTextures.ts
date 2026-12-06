@@ -93,3 +93,26 @@ export function makeGrassTile(): CanvasTexture {
   }
   return tex(c);
 }
+
+/** Dark irregular flagstone slabs for the hill town's lanes (seamless 512 px tile). */
+export function makeFlagTile(): CanvasTexture {
+  const N = 512, c = canvas(N), g = c.getContext('2d')!, r = mulberry32(23);
+  g.fillStyle = '#2f3234'; g.fillRect(0, 0, N, N);
+  const rows = [0, 118, 250, 372, N];
+  for (let y = 0; y < rows.length - 1; y++) {
+    const ws: number[] = [];
+    let sum = 0;
+    while (sum < N - 60) { const w = 70 + r() * 90; ws.push(w); sum += w; }
+    const k = N / sum;
+    let x = 0;
+    for (const w0 of ws) {
+      const w = w0 * k, h = rows[y + 1] - rows[y], v = (78 + r() * 36) | 0;
+      g.fillStyle = grey(v, 5);
+      g.beginPath(); g.roundRect(x + 3, rows[y] + 3, w - 6, h - 6, 10); g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.07)'; g.beginPath(); g.roundRect(x + 6, rows[y] + 6, w - 14, 5, 2); g.fill();
+      x += w;
+    }
+  }
+  for (let i = 0; i < 2200; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '0,0,0'},${0.04 + r() * 0.05})`; g.fillRect(r() * N, r() * N, 2, 2); }
+  return tex(c);
+}

@@ -21,11 +21,15 @@ export interface TerraceDef {
   id: string; y: number; shape: Shape;
   /** 'cliff' = near-vertical drop (default), 'slope' = smooth blend over `slope` meters (default 3) */
   edge?: 'cliff' | 'slope'; slope?: number;
+  /** Retaining walls (kit pieces) are set along the edges of a rectangular cliff terrace wherever the ground beside it differs. */
+  walls?: boolean;
 }
 /** Stairs between two levels. (x, z) is the middle of the bottom edge; dirDeg points uphill. The ramp is what the player walks, the steps are only visual. */
 export interface StairsDef {
   id: string; x: number; z: number; dirDeg: number; width: number; steps: number;
   y0: number; y1: number; rise?: number; tread?: number;
+  /** Kit flight placed on the ramp (origin at the bottom, climbing toward local -Z), e.g. 'stone_stairs_m'. */
+  kit?: string;
 }
 export interface TerrainDef {
   baseY?: number;

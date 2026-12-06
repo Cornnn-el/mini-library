@@ -18,7 +18,7 @@ export const BEACON_HEIGHT = 3.2;
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** Hill profile for one island: height at angle `a` and normalized radius `rn` (0 center, 1 shore). */
-function makeHeight(seed: number) {
+function makeHeight(seed: number, top = PEAK) {
   const r = mulberry32(seed * 7919 + 13);
   const p = [r() * 6.28, r() * 6.28, r() * 6.28, r() * 6.28];
   const bump = { a: r() * 6.28, d: 0.15 + r() * 0.2 };
@@ -26,12 +26,13 @@ function makeHeight(seed: number) {
     const n = 0.5 * Math.sin(2 * a + p[0] + rn * 3) + 0.3 * Math.sin(3 * a + p[1] - rn * 5) + 0.2 * Math.sin(5 * a + p[2] + rn * 7);
     const body = Math.pow(Math.max(0, 1 - rn * rn), 1.5);
     const peak = 1 + 0.35 * Math.exp(-(((rn * Math.cos(a) - bump.d * Math.cos(bump.a)) ** 2) + ((rn * Math.sin(a) - bump.d * Math.sin(bump.a)) ** 2)) * 14);
-    return 0.25 + PEAK * body * peak * (0.72 + 0.28 * n) * (0.9 + 0.1 * Math.sin(p[3] + a));
+    return 0.25 + top * body * peak * (0.72 + 0.28 * n) * (0.9 + 0.1 * Math.sin(p[3] + a));
   };
 }
 
-export function buildProxy(seed: number, radius: number, pierTip: { x: number; z: number }): ProxyData {
-  const height = makeHeight(seed);
+/** `peak` is the hill height in meters: the theme gives hill towns a taller silhouette. */
+export function buildProxy(seed: number, radius: number, pierTip: { x: number; z: number }, peak = PEAK): ProxyData {
+  const height = makeHeight(seed, peak);
   const pos = new Float32Array((1 + RINGS * SEGS) * 3);
   const idx: number[] = [];
   const setV = (i: number, x: number, y: number, z: number) => { pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z; };

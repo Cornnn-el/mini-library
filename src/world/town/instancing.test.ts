@@ -23,7 +23,7 @@ function fakeKit(): Kit {
     if (name === 'entrance_german') { const s = new Mesh(geo, mat('sign')); s.name = 'Sign'; g.add(s); }
     roots[name] = g;
   }
-  return { roots };
+  return { id: 'german', roots, table: KIT, dispose() { } };
 }
 
 describe('buildTownMeshes', () => {

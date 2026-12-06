@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { PerspectiveCamera } from 'three';
-import { CAMERA, CAMERA_GROUND_CLEAR, CAMERA_MIN_CLEAR, FP_FOV, SEA, prefersReducedMotion } from '../config';
+import { CAMERA, CAMERA_GROUND_CLEAR, CAMERA_MIN_CLEAR, FP_FOV, MAX_CAMERA_RISE, SEA, prefersReducedMotion } from '../config';
 import { boat, seaCam } from '../sea/state';
 import { useApp } from '../store/app';
 import { active } from './active';
 import { applyLookDrag, easeBlend, eyePosition, lookDirection, stepBlend } from './firstPerson';
 import { camState, fp, playerPos, view } from './shared';
-import { safeCameraDist, solveCamera, stepCamera } from './town/camera';
+import { clampCanopyHeight, safeCameraDist, solveCamera, stepCamera } from './town/camera';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -94,7 +94,10 @@ export function CameraRig() {
     const base = playerPos.y; // 0 in towns, the deck height in the boat
     let ty = Math.max(sea ? 0.8 : -1e9, base + 1 + Math.sin(pitch) * dist);
     const tz = playerPos.z + Math.cos(yaw) * Math.cos(pitch) * dist;
-    if (!sea && !active.terrain.flat) ty = Math.max(ty, active.terrain.groundHeight(tx, tz) + CAMERA_GROUND_CLEAR);
+    if (!sea && !active.terrain.flat) {
+      const floor = active.terrain.groundHeight(tx, tz) + CAMERA_GROUND_CLEAR;
+      ty = active.town?.layout.canopy ? clampCanopyHeight(ty, base, floor, MAX_CAMERA_RISE) : Math.max(ty, floor);
+    }
     const eye = eyePosition(playerPos.x, playerPos.z, yaw, eyeV);
     eye.y += base;
     const look = lookDirection(yaw, fp.pitch, lookV);

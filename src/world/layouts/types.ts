@@ -40,8 +40,24 @@ export interface AttachRule {
   mirror?: boolean;
 }
 
+export interface HousePools {
+  /** free-standing houses: row ends, corners, singles */
+  detached: string[];
+  /** bases whose `<base>_row` twin exists; chained edge to edge */
+  rowBases: string[];
+  /** low walls, fences and hedges that close gaps and mark the island edge */
+  fillers: string[];
+  /** depth (m) of the stone skirt under a house door sill; houses are placed only where the ground under the footprint stays within it */
+  skirt?: number;
+}
 export interface TownLayout {
   seed: number;
+  /** which kit files and contract table this layout is built from (default 'german') */
+  kitSet?: 'german' | 'asia';
+  /** house, wall and tree pools; the German kit's when absent */
+  houses?: HousePools;
+  /** tall trees camera must not sit in (third-person camera height is clamped, see MAX_CAMERA_RISE) */
+  canopy?: boolean;
   spawn: { x: number; z: number };
   island: IslandPoint[];
   plaza: Disc;
@@ -58,7 +74,9 @@ export interface TownLayout {
   /** Spots the flood-fill must reach from the spawn. */
   mustReach: { id: string; x: number; z: number }[];
   /** Random trees and bushes on the open grass away from lanes and squares. */
-  meadow: { trees: number; bushes: number };
+  meadow: { trees: number; bushes: number; treeKits?: string[]; bushKits?: string[] };
+  /** trees standing outside the island walls (default: the German pine / round tree) */
+  edgeTrees?: string[];
   lampSpacing: number;
   doorRules: DoorRule[];
   attachRules: AttachRule[];
@@ -66,4 +84,16 @@ export interface TownLayout {
   terrain?: TerrainDef;
   /** Local y of the pier deck / boats are tuned in the scene; kept here as data. */
   waterY: number;
+  /** Rule-driven dressing along lanes (Asia town). */
+  lineRules?: LineRules;
+}
+export interface LineRules {
+  /** utility poles every `spacing` m along a lane, with a wire span between neighbours */
+  poles?: { lane: string; spacing: number; side: 1 | -1; from?: number; to?: number }[];
+  /** lantern strings across the lane between facing houses */
+  strings?: { lane: string; every: number; from?: number; to?: number }[];
+  /** tall plane trees whose canopy covers the lane */
+  trees?: { lane: string; every: number; kit: string; from?: number; to?: number }[];
+  /** chance that a retaining wall carries an ivy panel */
+  ivyChance?: number;
 }

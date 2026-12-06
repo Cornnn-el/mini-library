@@ -1,4 +1,4 @@
-import { STAIRS_DEFAULT } from '../../config';
+import { STAIRS_DEFAULT, STAIR_SHOULDER } from '../../config';
 import { nearestOnCurve, type Curve } from '../town/lanes';
 import { mulberry32 } from '../town/rng';
 import { makePchip } from './pchip';
@@ -90,7 +90,7 @@ export function buildTerrain(def: TerrainDef | undefined, ctx: TerrainContext): 
     const ex = [d.x, d.x + dx * length], ez = [d.z, d.z + dz * length], hw = d.width / 2;
     return {
       c: { def: d, rise, tread, length, dx, dz }, cos: dx, sin: dz,
-      box: { x0: Math.min(...ex) - hw, x1: Math.max(...ex) + hw, z0: Math.min(...ez) - hw, z1: Math.max(...ez) + hw },
+      box: { x0: Math.min(...ex) - hw - STAIR_SHOULDER, x1: Math.max(...ex) + hw + STAIR_SHOULDER, z0: Math.min(...ez) - hw - STAIR_SHOULDER, z1: Math.max(...ez) + hw + STAIR_SHOULDER },
     };
   });
 
@@ -116,6 +116,17 @@ export function buildTerrain(def: TerrainDef | undefined, ctx: TerrainContext): 
       if (u >= 0 && u <= s.c.length && Math.abs(v) <= s.c.def.width / 2) return s;
     }
     return null;
+  };
+  /** Beside a flight the ground does not blend softly into the ramp: it is cut as a near-vertical face within STAIR_SHOULDER. */
+  const shoulderCut = (x: number, z: number, y: number): number => {
+    for (const s of stairs) {
+      if (x < s.box.x0 || x > s.box.x1 || z < s.box.z0 || z > s.box.z1) continue;
+      const rx = x - s.c.def.x, rz = z - s.c.def.z;
+      const u = rx * s.cos + rz * s.sin, v = Math.abs(-rx * s.sin + rz * s.cos) - s.c.def.width / 2;
+      if (u < 0 || u > s.c.length || v <= 0 || v >= STAIR_SHOULDER) continue;
+      return lerp(lerp(s.c.def.y0, s.c.def.y1, u / s.c.length), y, v / STAIR_SHOULDER);
+    }
+    return y;
   };
 
   const sample = (x: number, z: number, out: Sample = { y: 0, kind: 'base', id: '' }): Sample => {
@@ -147,7 +158,7 @@ export function buildTerrain(def: TerrainDef | undefined, ctx: TerrainContext): 
     for (const t of terr) {
       if (x < t.box.x0 || x > t.box.x1 || z < t.box.z0 || z > t.box.z1) continue;
       const d = distOutside(t.def.shape, x, z);
-      if (d < t.width && d < btD) { bt = t; btD = d; }
+      if (d < t.width && d <= btD) { bt = t; btD = d; } // ties: the later terrace wins (a platform on a terrace)
     }
     if (bt) {
       const w = btD / bt.width;
@@ -161,6 +172,7 @@ export function buildTerrain(def: TerrainDef | undefined, ctx: TerrainContext): 
       y = lerp(st.c.def.y0, st.c.def.y1, (rx * st.cos + rz * st.sin) / st.c.length);
       kind = 'stairs'; id = st.c.def.id;
     }
+    if (!st && stairs.length) y = shoulderCut(x, z, y);
     // the coast: land outside the outline (except the pier) falls into the sea
     if (poly && !st) {
       const out2 = distOutside(poly, x, z);
