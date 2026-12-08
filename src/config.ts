@@ -195,3 +195,44 @@ export const STAIR_SHOULDER = 0.6;
 export const ROAD_MAX_SLOPE_DEG = 25;
 /** Layouts with `canopy: true` keep the third-person camera at most this far above the player's feet. */
 export const MAX_CAMERA_RISE = 4.5;
+
+// ---- Phase 9A-2: uncharted island, theme blending at sea, sea polish ----
+export const UNCHARTED = {
+  /** Seconds the fog takes to lift and the chosen theme to fade in after an island is charted. */
+  revealSeconds: 2,
+  /** Seconds the uncharted island takes to fade in when it appears at a new slot. */
+  appearSeconds: 1.5,
+  /** Height of its low silhouette (m). */
+  peak: 7,
+  /** Soft fog clouds wrapped around it. */
+  fogPuffs: 7,
+  beacon: 0xdcefff,
+} as const;
+/** Sky, fog, light and water at sea blend toward the theme of the island the boat is near. */
+export const SEA_BLEND = {
+  /** Distance (m) to an island's dock where its theme starts to show, and where it is fully on. */
+  farM: 220,
+  nearM: 60,
+  /** Only this many islands (the nearest ones) contribute to the blend. */
+  maxContributors: 3,
+} as const;
+/** Cheap sea effects. Each can be switched off; all follow prefers-reduced-motion. */
+export const SEA_FX = {
+  wake: true,
+  bowSplash: true,
+  glints: true,
+  birds: true,
+  birdCount: 8,
+  /** Birds stop animating while the smoothed frame time is above this (ms). */
+  birdsMaxFrameMs: 22,
+  /** Compass shows an arrow to the nearest dock when every dock is farther than this (m). */
+  compassArrowFarM: 160,
+} as const;
+/** Open-sea look, used mid-archipelago before any island's theme shows through. */
+export const NEUTRAL_SEA = {
+  sky: ['#6f95bd', '#a9c6dd', '#dfe3d8'] as [string, string, string],
+  fog: 0xc5d3dd,
+  hemiSky: 0xd2e4f2, hemiGround: 0x6b7a86, hemi: 1.0,
+  sun: 0xfff0d6, sunIntensity: 2.2, sunPos: [-20, 18, 12] as [number, number, number],
+  water: 0x46789a,
+} as const;

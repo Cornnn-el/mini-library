@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { COMPASS_HALF, compassEntries, markerPosition, type CompassEntry } from './compass';
+import { SEA_FX } from '../config';
+import { nearestArrow } from './fx';
 import { boat, seaData } from './state';
+import { UNCHARTED_ID } from './uncharted';
 
-/** Compass strip: where every island's dock is relative to the bow, with its name and distance in meters. */
+/** Compass strip: where every island's dock is relative to the bow, with its name and distance in meters. The uncharted island shows as "?"; far from everything, an arrow points at the nearest dock. */
 export function Compass() {
   const [entries, setEntries] = useState<CompassEntry[]>([]);
   const box = useRef<HTMLDivElement>(null);
@@ -26,15 +29,24 @@ export function Compass() {
     ends[row] = l + w;
     placed.push({ e, ...m, side, row });
   }
+  const arrow = nearestArrow(entries, SEA_FX.compassArrowFarM);
   return (
-    <div className="compass" ref={box} role="img" aria-label="Compass: direction and distance to each island's dock">
-      <div className="cp-tick" style={{ left: '50%' }} />
-      {[-90, -45, 45, 90].map((d) => <div key={d} className="cp-minor" style={{ left: `${50 + (d / (COMPASS_HALF * 180 / Math.PI)) * 50}%` }} />)}
-      {placed.map((p) => (
-        <div key={p.e.id} className={'cp-m' + (p.side ? ' edge-' + p.side : '')} style={{ left: `${p.frac * 100}%`, top: 4 + p.row * 20 }}>
-          {p.edge === 'left' && '‹ '}{p.e.name} <b>{p.e.distance} m</b>{p.edge === 'right' && ' ›'}
+    <>
+      <div className="compass" ref={box} role="img" aria-label="Compass: direction and distance to each island's dock">
+        <div className="cp-tick" style={{ left: '50%' }} />
+        {[-90, -45, 45, 90].map((d) => <div key={d} className="cp-minor" style={{ left: `${50 + (d / (COMPASS_HALF * 180 / Math.PI)) * 50}%` }} />)}
+        {placed.map((p) => (
+          <div key={p.e.id} className={'cp-m' + (p.side ? ' edge-' + p.side : '') + (p.e.id === UNCHARTED_ID ? ' unk' : '')} style={{ left: `${p.frac * 100}%`, top: 4 + p.row * 20 }}>
+            {p.edge === 'left' && '‹ '}{p.e.name} <b>{p.e.distance} m</b>{p.edge === 'right' && ' ›'}
+          </div>
+        ))}
+      </div>
+      {arrow && (
+        <div className="cp-arrow" role="status">
+          <span className="cp-arrow-glyph" style={{ transform: `rotate(${Math.round((arrow.bearing * 180) / Math.PI)}deg)` }} aria-hidden="true">↑</span>
+          Nearest: {arrow.id === UNCHARTED_ID ? 'uncharted island' : arrow.name} <b>{arrow.distance} m</b>
         </div>
-      ))}
-    </div>
+      )}
+    </>
   );
 }

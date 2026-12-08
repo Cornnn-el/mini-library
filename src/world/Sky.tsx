@@ -10,6 +10,7 @@ export function Sky({ sea = false }: { sea?: boolean }) {
   const { sky, fog } = theme;
   const scene = useThree((s) => s.scene);
   useEffect(() => {
+    if (sea) return; // the sea paints its own sky dome (SeaLook)
     const c = document.createElement('canvas');
     c.width = 4; c.height = 256;
     const g = c.getContext('2d')!;
@@ -20,6 +21,6 @@ export function Sky({ sea = false }: { sea?: boolean }) {
     tex.colorSpace = SRGBColorSpace;
     scene.background = tex;
     return () => { scene.background = null; tex.dispose(); };
-  }, [scene, sky]);
+  }, [scene, sky, sea]);
   return <fog attach="fog" args={[fog.color, sea ? SEA.fogNear : fog.near, sea ? SEA.fogFar : fog.far]} />;
 }

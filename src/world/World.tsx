@@ -17,6 +17,8 @@ import { Sky } from './Sky';
 import { SpawnCircle } from './SpawnCircle';
 import { Street } from './Street';
 import { generateTown, type Town } from './town/generate';
+import { useChart } from '../sea/chartFlow';
+import { UNCHARTED_ID } from '../sea/uncharted';
 import { loadKit, type Kit } from './town/kitLoader';
 import type { KitSetId } from './town/kitSets';
 import { StatsProbe, Sun, TownScene } from './town/TownScene';
@@ -87,7 +89,7 @@ export function World() {
       const s = useApp.getState();
       if (s.mode === 'world' && s.nearDoor) void s.enterLibrary();
       else if (s.mode === 'world' && s.nearBoat) void s.setSail();
-      else if (s.mode === 'sea' && s.dock) void s.dockAt(s.dock.id);
+      else if (s.mode === 'sea' && s.dock) { if (s.dock.id === UNCHARTED_ID) useChart.getState().dispatch('open'); else void s.dockAt(s.dock.id); }
     }, () => useApp.getState().toggleViewMode()),
     [],
   );

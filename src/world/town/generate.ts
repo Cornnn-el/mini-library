@@ -145,7 +145,7 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
     meta[kit].cols.map((c) => makeObb({ cx: c[0], cy: c[1], cz: c[2], sx: c[3], sy: c[4], sz: c[5] }, { x, y: 0, z, rotY, scale: k }));
 
   /** Largest height difference allowed across a footprint (corners and center); houses hide the rest under their stone skirt. */
-  interface Check { corridor?: boolean; inside?: boolean; ignore?: Set<string>; flatTol?: number; skirt?: number; y?: number }
+  interface Check { shore?: boolean; corridor?: boolean; inside?: boolean; ignore?: Set<string>; flatTol?: number; skirt?: number; y?: number }
   const levelOk = (o: Obb, tol: number): boolean => {
     let lo = Infinity, hi = -Infinity;
     const at = (x: number, z: number) => {
@@ -165,7 +165,7 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
   const skirtOk = (o: Obb, y: number, skirt: number): boolean => skirtCovers(terrain, o, y, skirt);
   const isFree = (obbs: Obb[], chk: Check): boolean => {
     for (const o of obbs) {
-      if (!terrain.flat) {
+      if (!terrain.flat && !chk.shore) { // a quay wall stands on the shore line, where the ground drops to the sea: no flatness or sea test
         if (chk.skirt !== undefined && chk.y !== undefined) { if (!skirtOk(o, chk.y, chk.skirt)) return false; }
         else if (!levelOk(o, chk.flatTol ?? TERRAIN_PLACE.prop)) return false;
       }
@@ -347,7 +347,7 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
     const next = style === 'quay'
       ? () => ({ kit: 'quay_wall_section', base: 'q', tag: 'edge' })
       : (_f: boolean, _r: number, prev: string) => { const base = pickBaseEdge(prev); return { kit: base, base, tag: 'edge' }; };
-    runChain(curve, 0, curve.length, 1, 0, next, 'edge', { corridor: true, ignore: bIgnore, flatTol: TERRAIN_PLACE.wall });
+    runChain(curve, 0, curve.length, 1, 0, next, 'edge', { corridor: true, ignore: bIgnore, flatTol: TERRAIN_PLACE.wall, shore: style === 'quay' });
     // outside the wall: rocks and trees so the shore does not look bare
     const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), tx = dx / len, tz = dz / len;
     let nx = tz, nz = -tx;

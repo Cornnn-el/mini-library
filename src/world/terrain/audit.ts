@@ -5,6 +5,10 @@ import { KIT } from '../town/kitMeta';
 import { KIT_SETS } from '../town/kitSets';
 import { distOutside, shapeBounds } from './shapes';
 import { skirtCovers } from './skirt';
+
+/** Top of the pier deck and the allowed difference to the ground under it. */
+export const PIER_DECK_TOP = 0;
+export const PIER_TOL = 0.05;
 import { moveOnGround } from './walk';
 import type { Terrain } from './spec';
 
@@ -95,6 +99,17 @@ export function auditTerrain(t: Town): TerrainReport {
     const p = c.placed, skirt = table[p.kit]?.skirt;
     if (skirt === undefined || bad.has(`${p.id}`)) continue;
     if (!skirtCovers(g, c.obb, p.y, skirt * t.scale)) { bad.add(`${p.id}`); errors.push(`building skirt coverage: ${p.kit}#${p.id} at (${p.x.toFixed(1)}, ${p.z.toFixed(1)}) y=${p.y.toFixed(2)}: ground leaves a gap or pokes through`); }
+  }
+  // 5. the ground under every walkable pier shape equals the deck top, so feet and rails stand on the deck
+  for (const w of t.layout.walkable) {
+    let worst = 0;
+    for (let i = 0; i <= 8; i++) for (let j = 0; j <= 4; j++) {
+      const lx = (i / 4 - 1) * w.hx * 0.98, lz = (j / 2 - 1) * w.hz * 0.98, // strictly inside: the exact boundary belongs to the coast drop
+        r = ((w.rotDeg ?? 0) * Math.PI) / 180;
+      const x = w.x + lx * Math.cos(r) + lz * Math.sin(r), z = w.z - lx * Math.sin(r) + lz * Math.cos(r);
+      worst = Math.max(worst, Math.abs(g.groundHeight(x, z) - PIER_DECK_TOP));
+    }
+    if (worst > PIER_TOL) errors.push(`pier ground: under the walkable shape at (${w.x}, ${w.z}) the ground is ${worst.toFixed(2)} m off the deck top`);
   }
   return { errors, warnings, stats };
 }

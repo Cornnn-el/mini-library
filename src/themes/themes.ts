@@ -1,4 +1,5 @@
 import { FOG, LIGHT, SKY } from '../config';
+import type { ProxyStyle } from '../sea/proxy';
 import type { KitSetId } from '../world/town/kitSets';
 
 export interface Theme {
@@ -10,6 +11,8 @@ export interface Theme {
   kitSet: KitSetId;
   /** height of the island silhouette seen from the sea (m at the peak) */
   proxyPeak: number;
+  /** which silhouette the island has at sea: german hill, terraced Asian hill, Mediterranean cliff, or a plain recolored one */
+  proxyStyle: ProxyStyle;
   /** Sky gradient, top to horizon. */
   sky: [string, string, string];
   fog: { color: number; near: number; far: number };
@@ -46,7 +49,7 @@ export interface Theme {
 
 export const THEMES: Theme[] = [
   {
-    id: 'german', name: 'Sunset street', layoutId: 'german', kitSet: 'german', proxyPeak: 25,
+    id: 'german', name: 'Sunset street', layoutId: 'german', kitSet: 'german', proxyPeak: 20, proxyStyle: 'german',
     sky: [...SKY], fog: { color: FOG.color, near: FOG.near, far: FOG.far },
     light: { hemiSky: LIGHT.hemiSky, hemiGround: LIGHT.hemiGround, hemi: LIGHT.hemi, sun: LIGHT.sun, sunIntensity: LIGHT.sunIntensity, sunPos: [...LIGHT.sunPos], lamp: LIGHT.lamp, lampIntensity: LIGHT.lampIntensity },
     groundTint: '#ffffff',
@@ -58,7 +61,7 @@ export const THEMES: Theme[] = [
     swatch: ['#7b95d6', '#d69ab8', '#ffc08f', '#8a3b2e'],
   },
   {
-    id: 'japan', name: 'Misty morning', layoutId: 'asia', kitSet: 'asia', proxyPeak: 38,
+    id: 'japan', name: 'Misty morning', layoutId: 'asia', kitSet: 'asia', proxyPeak: 38, proxyStyle: 'asia',
     sky: ['#aebfb4', '#cfdac6', '#f4e8b8'], fog: { color: 0xbccbbd, near: 14, far: 58 },
     light: { hemiSky: 0xc8e4d0, hemiGround: 0x56684f, hemi: 1.05, sun: 0xffdfa0, sunIntensity: 1.8, sunPos: [-16, 11, 9], lamp: 0xffb25e, lampIntensity: 16 },
     groundTint: '#a3a8a3',
@@ -73,7 +76,7 @@ export const THEMES: Theme[] = [
     swatch: ['#aebfb4', '#f4e8b8', '#5f8a45', '#c8402a'],
   },
   {
-    id: 'mediterranean', name: 'Bright noon', layoutId: 'german', kitSet: 'german', proxyPeak: 25,
+    id: 'mediterranean', name: 'Bright noon', layoutId: 'german', kitSet: 'german', proxyPeak: 42, proxyStyle: 'mediterranean',
     sky: ['#4f9be0', '#9fd0f5', '#e4f3ff'], fog: { color: 0xdcecf8, near: 24, far: 78 },
     light: { hemiSky: 0xcfe8ff, hemiGround: 0xd8c8a8, hemi: 1.2, sun: 0xfff2d8, sunIntensity: 2.8, sunPos: [-6, 30, 8], lamp: 0xffe2a8, lampIntensity: 6 },
     groundTint: '#fff1d6',

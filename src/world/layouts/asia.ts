@@ -30,7 +30,8 @@ export const ASIA_TERRAIN: TerrainDef = {
     { x: -18, z: -50, h: 16, rx: 7, rz: 6 }, // steep slope behind the library: unwalkable
   ],
   terraces: [
-    { id: 't0', y: LEVEL[0], shape: { rect: { x: 36.5, z: 12, hx: 10.5, hz: 9 } }, edge: 'slope', slope: 2 },
+    { id: 't0', y: LEVEL[0], shape: { rect: { x: 38, z: 12, hx: 12, hz: 10 } }, edge: 'slope', slope: 2 },
+    rect('pier', 0, 52, 12, 7, 3, { edge: 'slope', slope: 2, walls: false }), // keeps the ground under the pier at deck level
     rect('t1', LEVEL[1], 13, 12.5, 10, 9),
     rect('t2', LEVEL[2], 6, -8.5, 9, 9),
     rect('t3', LEVEL[3], -14, -14, 9, 9),
@@ -53,7 +54,7 @@ const SPECIALS: SpecialDef[] = [
   { kit: 'entrance_asia', x: -18, z: -37, rotDeg: 0, tag: 'library', snap: 'terrace' },
   { kit: 'house_passage_h', x: 13, z: 17.5, rotDeg: 180, tag: 'passage', snap: 'terrace' },
   { kit: 'watch_pavilion', x: 26, z: -8.5, rotDeg: 270, tag: 'landmark', snap: 'terrace' },
-  ...GERMAN_LAYOUT.specials.filter((s) => s.tag === 'pier' || s.tag === 'rail').map((s) => ({ ...s })),
+  ...GERMAN_LAYOUT.specials.filter((s) => s.tag === 'pier' || s.tag === 'rail').map((s) => (s.tag === 'rail' ? { ...s, y: 0 } : { ...s })),
   { kit: 'fishing_boat_small', x: 52, z: 5.5, rotDeg: 80, tag: 'boat', y: -0.3 },
   { kit: 'fishing_boat_small', x: 53, z: 19, rotDeg: 100, tag: 'boat', y: -0.3 },
 ];

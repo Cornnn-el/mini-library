@@ -13,7 +13,7 @@ export function bindWorldInput(onInteract: () => void, onToggleView: () => void 
     const m = useApp.getState().mode;
     if ((m !== 'world' && m !== 'sea') || isTyping(e.target)) return;
     keys[e.code] = true;
-    if (e.code === 'KeyE' && !e.repeat) onInteract();
+    if (e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) onInteract(); } // preventDefault: an E that opens a form must not be typed into it
     if (e.code === 'KeyV' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) onToggleView();
   };
   const up = (e: KeyboardEvent) => { keys[e.code] = false; };

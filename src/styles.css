@@ -142,6 +142,15 @@ input {
   .fade {
     transition-duration: 0.1s;
   }
+
+  .cp-m {
+    animation: none;
+    transition: none;
+  }
+
+  .cp-arrow-glyph {
+    transition: none;
+  }
 }
 
 .town-loading {
@@ -262,6 +271,54 @@ input {
   padding: 1px 6px;
   border-radius: 6px;
   background: rgba(0, 0, 0, .25);
+  transition: left .16s linear, top .2s ease;
+  animation: cp-in .4s ease-out;
+}
+
+@keyframes cp-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.cp-m.unk {
+  background: rgba(150, 190, 225, .3);
+  color: #e6f3ff;
+}
+
+.cp-m.unk b {
+  color: #cfe6ff;
+}
+
+.cp-arrow {
+  position: fixed;
+  top: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  pointer-events: none;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(51, 32, 58, 0.7);
+  color: var(--sheet);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.cp-arrow b {
+  color: #ffd98a;
+}
+
+.cp-arrow-glyph {
+  display: inline-block;
+  margin-right: 4px;
+  font-size: 14px;
+  color: var(--ochre);
+  transition: transform .16s linear;
 }
 
 .cp-m b {
@@ -279,7 +336,7 @@ input {
 
 .sea-hint {
   position: fixed;
-  top: 68px;
+  top: 98px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 5;

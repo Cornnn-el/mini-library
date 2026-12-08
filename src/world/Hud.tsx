@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 import { useApp } from '../store/app';
 import { IslandButton } from '../islands/IslandButton';
+import { ChartOverlay } from '../sea/ChartOverlay';
 import { Compass } from '../sea/CompassStrip';
+import { UNCHARTED_ID } from '../sea/uncharted';
 import '../islands/islands.css';
 
 /** HTML overlay for the 3D world: door prompt, load errors, controls hint. */
@@ -24,10 +26,11 @@ export function Hud() {
     <>
       {notice && <div className="notice" role="alert">{notice}</div>}
       {sea && <Compass />}
+      {sea && <ChartOverlay />}
       {sea && seaHint && <div className="sea-hint" role="status">Thick fog ahead. Turn back.</div>}
       {sea && dock && (
         <div className="prompt" role="status">
-          <kbd>E</kbd> Press E to dock at {dock.name}
+          <kbd>E</kbd> {dock.id === UNCHARTED_ID ? 'Press E to chart this island' : `Press E to dock at ${dock.name}`}
         </div>
       )}
       {!sea && nearBoat && (
