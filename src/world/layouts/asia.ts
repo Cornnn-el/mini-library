@@ -100,7 +100,7 @@ export const ASIA_LAYOUT: TownLayout = {
   specials: SPECIALS,
   scatter: [
     // quay
-    { kit: 'bollard', x: 46.1, z: 9.9, rotDeg: 0 }, { kit: 'bollard', x: 46.1, z: 14.1, rotDeg: 0 },
+    { kit: 'bollard', x: 46.1, z: 10.45, rotDeg: 0 }, { kit: 'bollard', x: 46.1, z: 13.55, rotDeg: 0 },
     { kit: 'barrel', x: 44.4, z: 8.2, rotDeg: 0 }, { kit: 'crate_stack', x: 44.6, z: 16.6, rotDeg: 15 },
     { kit: 'barrel', x: 43.2, z: 16.9, rotDeg: 0 },
     { kit: 'vending_machine', x: 41.2, z: 5.4, rotDeg: 200 }, { kit: 'mailbox', x: 41, z: 19, rotDeg: 160 },

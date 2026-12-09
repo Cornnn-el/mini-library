@@ -84,8 +84,8 @@ export const GERMAN_LAYOUT: TownLayout = {
       ([a, l], i) => ({ kit: i % 3 === 2 ? 'tree_pine' : 'tree_round', x: orchard(a, l)[0], z: orchard(a, l)[1], rotDeg: i * 47 }),
     ),
     // quay
-    { kit: 'bollard', x: 46.1, z: 9.9, rotDeg: 0 },
-    { kit: 'bollard', x: 46.1, z: 14.1, rotDeg: 0 },
+    { kit: 'bollard', x: 46.1, z: 10.45, rotDeg: 0 },
+    { kit: 'bollard', x: 46.1, z: 13.55, rotDeg: 0 },
     { kit: 'lamp_post_ornate', x: 44.4, z: 8.6, rotDeg: 0 },
     { kit: 'bench_iron', x: 40.4, z: 15.8, rotDeg: 200 },
     { kit: 'crate_stack', x: 45.2, z: 16.4, rotDeg: 15 },

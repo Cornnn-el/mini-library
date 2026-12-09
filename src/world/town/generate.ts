@@ -38,6 +38,8 @@ export interface Town {
 export const WALL_VARIANTS = 5;
 export const ROOF_VARIANTS = 3;
 const STEP = 0.1;
+/** quay wall at a pier: clearance beside the deck (m), strip width used to find the deck, a leftover shorter than QUAY_SLIVER is left open */
+const QUAY_PAD = 0.05, QUAY_STRIP = 1.2, QUAY_SLIVER = 0.15;
 const EXTRAS = [0, 0.1, 0.2, 0.35, 0.5, 0.7, 0.9];
 const CORRIDOR_TOL = 0.06;
 const MIN_CLEAR = 2.4;
@@ -131,18 +133,19 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
   const discs = [plaza, ...forecourts];
 
   let nextId = 0;
-  const addPlaced = (kit: string, x: number, z: number, rotY: number, tag: string, y?: number, wallVar = 0, roofVar = 0): Placed => {
+  const addPlaced = (kit: string, x: number, z: number, rotY: number, tag: string, y?: number, wallVar = 0, roofVar = 0, stretch = 1): Placed => {
     y = y ?? terrain.groundHeight(x, z);
     const p: Placed = { id: nextId++, kit, x, y, z, rotY, scale: k, tag, wallVar, roofVar };
+    if (stretch !== 1) p.stretch = stretch;
     placed.push(p);
     for (const c of meta[kit].cols) {
-      const obb = makeObb({ cx: c[0], cy: c[1], cz: c[2], sx: c[3], sy: c[4], sz: c[5] }, { x, y, z, rotY, scale: k });
+      const obb = makeObb({ cx: c[0] * stretch, cy: c[1], cz: c[2], sx: c[3] * stretch, sy: c[4], sz: c[5] }, { x, y, z, rotY, scale: k });
       world.add(obb); colliders.push({ obb, placed: p }); owner.set(obb, p);
     }
     return p;
   };
-  const obbsFor = (kit: string, x: number, z: number, rotY: number): Obb[] =>
-    meta[kit].cols.map((c) => makeObb({ cx: c[0], cy: c[1], cz: c[2], sx: c[3], sy: c[4], sz: c[5] }, { x, y: 0, z, rotY, scale: k }));
+  const obbsFor = (kit: string, x: number, z: number, rotY: number, stretch = 1): Obb[] =>
+    meta[kit].cols.map((c) => makeObb({ cx: c[0] * stretch, cy: c[1], cz: c[2], sx: c[3] * stretch, sy: c[4], sz: c[5] }, { x, y: 0, z, rotY, scale: k }));
 
   /** Largest height difference allowed across a footprint (corners and center); houses hide the rest under their stone skirt. */
   interface Check { shore?: boolean; corridor?: boolean; inside?: boolean; ignore?: Set<string>; flatTol?: number; skirt?: number; y?: number }
@@ -336,6 +339,53 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
     return addPlaced(kit, x, z, rot, 'outer', Math.max(terrain.groundHeight(x, z), SEA_LEVEL - 0.15));
   };
 
+  /**
+   * Where walkable boxes (a pier deck) cut a quay edge, as [from, to] distances along a -> b, padded by QUAY_PAD.
+   * The padded gap is the deck width plus 2 * QUAY_PAD, so the wall ends flush at both deck edges.
+   * shortcut: the interval is the projection of the box corners, exact for boxes square to the edge, wide for tilted ones.
+   */
+  const quayGaps = (a: [number, number], b: [number, number]): [number, number][] => {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / len, tz = (b[1] - a[1]) / len;
+    const strip = makeObb({ cx: 0, cy: 1, cz: 0, sx: len, sy: 2, sz: QUAY_STRIP }, { x: (a[0] + b[0]) / 2, y: 0, z: (a[1] + b[1]) / 2, rotY: Math.atan2(-tz, tx), scale: 1 });
+    const out: [number, number][] = [];
+    for (const w of walkable) {
+      if (!obbsOverlap(strip, w.obb)) continue;
+      let lo = Infinity, hi = -Infinity;
+      for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const cs = Math.cos(w.rotY), sn = Math.sin(w.rotY);
+        const x = w.x + sx * w.hx * cs + sz * w.hz * sn, z = w.z - sx * w.hx * sn + sz * w.hz * cs;
+        const d = (x - a[0]) * tx + (z - a[1]) * tz;
+        lo = Math.min(lo, d); hi = Math.max(hi, d);
+      }
+      out.push([Math.max(0, lo - QUAY_PAD * k), Math.min(len, hi + QUAY_PAD * k)]);
+    }
+    return out.sort((p, q) => p[0] - q[0]);
+  };
+  /**
+   * Quay wall along a -> b with gaps for the pier. Full pieces run from each end toward a gap; the leftover next to the
+   * deck is closed by one shortened piece (scaled along its length), so the wall meets the deck edge instead of
+   * stopping a piece short. Pieces are scaled in their colliders too.
+   */
+  const placeQuay = (a: [number, number], b: [number, number], gaps: [number, number][], chk: Check) => {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / len, tz = (b[1] - a[1]) / len, rotY = Math.atan2(-tz, tx);
+    const w = width('quay_wall_section', k);
+    const put = (from: number, to: number) => { // wall between two distances along the edge, a shortened piece next to `to`
+      const dir = to >= from ? 1 : -1, L = Math.abs(to - from);
+      let s = from;
+      const piece = (c: number, stretch: number) => {
+        const x = a[0] + tx * c, z = a[1] + tz * c;
+        if (!isFree(obbsFor('quay_wall_section', x, z, rotY, stretch), chk)) return;
+        addPlaced('quay_wall_section', x, z, rotY, 'edge', undefined, Math.floor(rowRng() * WALL_VARIANTS), Math.floor(rowRng() * ROOF_VARIANTS), stretch);
+      };
+      for (; Math.abs(s - from) + w <= L + 1e-6; s += dir * w) piece(s + (dir * w) / 2, 1);
+      const rest = L - Math.abs(s - from);
+      if (rest > QUAY_SLIVER * k) piece(s + (dir * rest) / 2, rest / w); // shortcut: a leftover under QUAY_SLIVER stays open, raise it if a kit gets wider pieces
+    };
+    let cursor = 0;
+    for (const [g0, g1] of gaps) { if (g0 > cursor) put(cursor, g0); cursor = g1; }
+    if (cursor < len) put(len, cursor);
+  };
+
   // ---- 4. island boundary from visible walls, hedges, fences, quay walls, rocks, trees ----
   const bIgnore = new Set(['edge']);
   const area = island.reduce((a, [x, z], i) => { const [x2, z2] = island[(i + 1) % island.length]; return a + (x * z2 - x2 * z); }, 0);
@@ -347,7 +397,9 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
     const next = style === 'quay'
       ? () => ({ kit: 'quay_wall_section', base: 'q', tag: 'edge' })
       : (_f: boolean, _r: number, prev: string) => { const base = pickBaseEdge(prev); return { kit: base, base, tag: 'edge' }; };
-    runChain(curve, 0, curve.length, 1, 0, next, 'edge', { corridor: true, ignore: bIgnore, flatTol: TERRAIN_PLACE.wall, shore: style === 'quay' });
+    const edgeChk: Check = { corridor: true, ignore: bIgnore, flatTol: TERRAIN_PLACE.wall, shore: style === 'quay' };
+    const gaps = style === 'quay' ? quayGaps(a, b) : [];
+    if (gaps.length) placeQuay(a, b, gaps, edgeChk); else runChain(curve, 0, curve.length, 1, 0, next, 'edge', edgeChk);
     // outside the wall: rocks and trees so the shore does not look bare
     const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), tx = dx / len, tz = dz / len;
     let nx = tz, nz = -tx;

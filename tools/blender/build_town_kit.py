@@ -18,7 +18,7 @@ from mathutils import Vector, Matrix
 # =====================================================================
 # CONFIG
 # =====================================================================
-STAGE = 'german'            # 'german' | 'asia' | 'all' (german + asia) | 'japan' | 'mediterranean' (not built yet)
+STAGE = 'german'            # one of ALLOWED_STAGES (defined from STAGE_KITS below): 'german' | 'asia' | 'mediterranean' | 'all'
 PREVIEW = True              # arrange everything in a labeled grid (never leaks into the GLB)
 ASSEMBLY_DEMO = True        # curved-lane demo beside the grid (never exported)
 OUTPUT_DIR = ''             # '' = next to the .blend (home folder if unsaved)
@@ -27,9 +27,10 @@ PROP_BEVEL_SCALE = 0.5
 BEVEL_SEGMENTS = 1
 SHARP_ANGLE = 30.0          # degrees; edges sharper than this stay hard
 BUDGET = {'house': 4500, 'entrance': 9000, 'prop': 800, 'tree': 1200,
-          'landmark': 3500, 'pier': 800, 'boat': 800}
+          'landmark': 6000, 'pier': 800, 'boat': 800}
 KIT_LIMIT = {'shared': 40000, 'german': 45000, 'german_rows': 45000,
-             'asia_props': 45000, 'asia': 45000, 'asia_rows': 45000}
+             'asia_props': 45000, 'asia': 45000, 'asia_rows': 45000,
+             'med_props': 45000, 'med': 45000, 'med_rows': 45000}
 TILE_COURSE = 0.25         # roof tile band spacing (m, measured along the slope)
 TILE_STEP = 0.05           # how far each tile lip stands proud
 FLAG = 'kit_generated'      # custom prop on everything this script creates
@@ -47,11 +48,29 @@ PALETTE = {
     'frontage': ('#1f3a33', 0.85, 0.0), 'gilt': ('#c9a24a', 0.85, 0.0),
     'water': ('#4a8fa8', 0.8, 0.0),
     'lantern': ('#c93a2c', 0.8, 0.0), 'moss': ('#6f9440', 0.95, 0.0),
+    'shutter': ('#3f7d5a', 0.9, 0.0), 'terracotta': ('#c4693f', 0.9, 0.0), 'majolica': ('#2f6fa3', 0.8, 0.0),
+    'lemon': ('#f2c94c', 0.85, 0.0), 'flag_a': ('#d94141', 0.9, 0.0), 'flag_b': ('#f2c94c', 0.9, 0.0),
+    'flag_c': ('#3b78c4', 0.9, 0.0), 'hull_a': ('#c93a3a', 0.85, 0.0), 'hull_b': ('#2f6fa3', 0.85, 0.0),
+    'hull_c': ('#e8b830', 0.85, 0.0),
 }
 # default colours for the East-Asian kits (applied while exporting / previewing them; the app recolours by name)
 ASIA_COLORS = {'wall': '#e6dcc6', 'roof': '#5b6470', 'timber': '#3b2a22', 'brick': '#6d7178', 'stone': '#8a8d8f',
                'foliage': '#4f8a3a', 'lantern': '#c93a2c', 'trim': '#a4573f', 'door': '#4a3326',
                'wood_light': '#a8794a', 'moss': '#6b8f3e'}
+# default colours for the coastal-Italy kits (the app varies wall colour per house)
+MED_COLORS = {'wall': '#f0d28a', 'roof': '#b8643c', 'trim': '#f1ebdc', 'stone': '#a39a8c',
+              'flower_a': '#c2185b', 'flower_b': '#ec8fb0', 'flower_c': '#f4f1ea'}
+COLOR_SETS = {'german': {}, 'asia': ASIA_COLORS, 'med': MED_COLORS}
+
+# ---- ONE place that defines the stages: stage -> kit files, and the colour set each kit is exported with
+STAGE_KITS = {'german': ('german', 'german_rows'),
+              'asia': ('asia_props', 'asia', 'asia_rows'),
+              'mediterranean': ('med_props', 'med', 'med_rows')}
+STAGE_PALETTE = {'german': 'german', 'asia': 'asia', 'mediterranean': 'med'}
+PLANNED_STAGES = ('japan',)                                   # accepted, nothing built yet
+ALLOWED_STAGES = tuple(STAGE_KITS) + ('all',) + PLANNED_STAGES
+KIT_PALETTE = {k: STAGE_PALETTE[st] for st, ks in STAGE_KITS.items() for k in ks}
+ROLE_BUDGET = {'plant': 'prop', 'rock': 'prop'}              # extra roles that share the prop triangle budget
 MAT_NAMES = list(PALETTE)
 IDX = {n: i for i, n in enumerate(MAT_NAMES)}
 MATS, COLL, BUILT, BUILDERS = {}, {}, [], []
@@ -117,9 +136,10 @@ def make_materials():
 
 
 def set_palette(kind):
-    """Switch the shared materials to the 'german' or 'asia' default colours (names never change)."""
+    """Switch the shared materials to a default colour set from COLOR_SETS (names never change)."""
+    ovr = COLOR_SETS[kind]
     for name, (hx, _r, _m) in PALETTE.items():
-        rgba = hex_lin(ASIA_COLORS.get(name, hx) if kind == 'asia' else hx)
+        rgba = hex_lin(ovr.get(name, hx))
         m = MATS[name]
         m.diffuse_color = rgba
         if m.node_tree:
@@ -161,7 +181,7 @@ def kit(k, name, role='prop', fp=(1.0, 1.0), budget=None, attach=False, skirt=Fa
     """Register a builder function for kit `k`."""
     def deco(fn):
         BUILDERS.append(dict(kit=k, name=name, role=role, fp=fp, fn=fn, attach=attach, skirt=skirt,
-                             budget=budget or role))
+                             budget=budget or ROLE_BUDGET.get(role, role)))
         return fn
     return deco
 
@@ -365,7 +385,7 @@ def ringprism(c, outer, inner, z0, z1, mo, mi, mt):
     piece(c, V, F, M, False)
 
 
-def gable(c, x0, x1, y0, y1, zb, rise, axis, ov, oe, mr='roof', me='wall', mu='timber', ridge=True):
+def gable(c, x0, x1, y0, y1, zb, rise, axis, ov, oe, mr='roof', me='wall', mu='timber', ridge=True, cap='timber'):
     """Gable roof over the rectangle x0..x1,y0..y1 whose walls end at height zb, built as ONE extruded
     stepped profile (tile bands every TILE_COURSE m, each lip proud by TILE_STEP) + a ridge cap.
     axis 'y': ridge runs along Y; 'x': ridge runs along X.
@@ -396,9 +416,9 @@ def gable(c, x0, x1, y0, y1, zb, rise, axis, ov, oe, mr='roof', me='wall', mu='t
     piece(c, V, F, M, False)                                     # never bevelled: keeps the steps crisp
     if ridge:
         if sw:
-            bx(c, ya, yb, am - 0.1, am + 0.1, zr - 0.02, zr + 0.1, 'timber')
+            bx(c, ya, yb, am - 0.1, am + 0.1, zr - 0.02, zr + 0.1, cap)
         else:
-            bx(c, am - 0.1, am + 0.1, ya, yb, zr - 0.02, zr + 0.1, 'timber')
+            bx(c, am - 0.1, am + 0.1, ya, yb, zr - 0.02, zr + 0.1, cap)
 
 
 def tiled_cone(c, x, y, z0, z1, r0, seg, rot, mat):
@@ -783,7 +803,7 @@ def _tree_pine(c):
     col(c, 0.5, 0.5, 3.0)
 
 
-@kit('shared', 'bush', fp=(1.4, 1.4))
+@kit('shared', 'bush', role='plant', fp=(1.4, 1.4))
 def _bush(c):
     for i, (x, y, z, r) in enumerate([(0, 0, 0.45, 0.55), (0.45, 0.1, 0.38, 0.4), (-0.4, -0.1, 0.4, 0.42), (0.05, -0.4, 0.35, 0.35)]):
         sphere(c, x, y, z, r, r, r * 0.85, 'foliage', seg=7, rings=4, jit=0.12, seed=i)
@@ -1030,26 +1050,26 @@ def _fence(c):
     col(c, 2.0, 0.15, 1.1)
 
 
-@kit('shared', 'rock_a', fp=(1.2, 1.2))
+@kit('shared', 'rock_a', role='rock', fp=(1.2, 1.2))
 def _rock_a(c):
     rock(c, 0, 0, 0.6, 1)
     col(c, 1.1, 1.0, 0.5)
 
 
-@kit('shared', 'rock_b', fp=(1.8, 1.6))
+@kit('shared', 'rock_b', role='rock', fp=(1.8, 1.6))
 def _rock_b(c):
     rock(c, 0, 0, 0.8, 2)
     rock(c, 0.6, 0.5, 0.45, 3)
     col(c, 1.8, 1.6, 0.8)
 
 
-@kit('shared', 'rock_c', fp=(0.7, 0.7))
+@kit('shared', 'rock_c', role='rock', fp=(0.7, 0.7))
 def _rock_c(c):
     rock(c, 0, 0, 0.35, 4)
     col(c, 0.6, 0.55, 0.3)
 
 
-@kit('shared', 'grass_tuft', fp=(0.5, 0.5))
+@kit('shared', 'grass_tuft', role='plant', fp=(0.5, 0.5))
 def _tuft(c):
     for i in range(7):
         a = i * 2 * pi / 7
@@ -1070,6 +1090,7 @@ def _quay(c):
 
 @kit('shared', 'bridge_flat', fp=(4.0, 2.4))
 def _bridge(c):                                  # length along X, width along Y
+    c.extras['walkable'] = 1                     # flat walkable deck: colliders only on the parapets
     bx(c, -2, 2, -1.2, 1.2, 0, 0.12, 'stone')
     for s in (-1, 1):
         y = s * 1.0
@@ -1131,7 +1152,7 @@ def _boat(c):
 # =====================================================================
 # GERMAN KIT  (kit_german.glb)  +  ROW TWINS (kit_german_rows.glb)
 # =====================================================================
-def side_skin(c, hw, yf, hd, z0, z1, timber, SK=0.06):
+def side_skin(c, hw, yf, hd, z0, z1, timber, SK=0.06, belt='timber'):
     """Row houses: a 6 cm relief skin on each side wall (timber frame + plaster panels, or plaster + belt),
     ending exactly at x = +-hw so neighbours touch with no overlap and the bounding width is exact."""
     t = 0.14
@@ -1140,7 +1161,7 @@ def side_skin(c, hw, yf, hd, z0, z1, timber, SK=0.06):
         sk = (0, 1, 4) if s > 0 else (0, 1, 3)           # bottom, top and the inner face are hidden
         if timber:
             bx(c, x0, x1, yf, hd, z0, z0 + t, 'timber', skip=sk)
-            bx(c, x0, x1, yf, hd, z1 - t, z1, 'timber', skip=sk)
+            bx(c, x0, x1, yf, hd, z1 - t, z1, belt, skip=sk)
             ys = [yf, (yf + hd) / 2 - t / 2, hd - t]
             for y in ys:
                 bx(c, x0, x1, y, y + t, z0 + t, z1 - t, 'timber', skip=sk)
@@ -1148,7 +1169,7 @@ def side_skin(c, hw, yf, hd, z0, z1, timber, SK=0.06):
                 bx(c, x0, x1, a, b, z0 + t, z1 - t, 'wall', skip=sk)
         else:
             bx(c, x0, x1, yf, hd, z0, z1 - t, 'wall', skip=sk)
-            bx(c, x0, x1, yf, hd, z1 - t, z1, 'timber', skip=sk)
+            bx(c, x0, x1, yf, hd, z1 - t, z1, belt, skip=sk)
 
 
 def std_house(c, W, D, floors, jetty=0.0, roof='y', rise=2.4, ov=0.7, oe=0.35, mats=None, tim=None,
@@ -1631,8 +1652,8 @@ def khip(c, x0, x1, y0, y1, zb, rise, ov, up=0.3, mat='roof'):
             F.append((0, 3, 2, 1))
             M.append('timber')
         piece(c, V, F, M, False)
-    for sx in (-1, 1):                                            # upturned eave corners
-        for sy in (-1, 1):
+    for sx, sy in ((-1, -1), (-1, 1), (1, -1), (1, 1)) if up > 0 else ():   # upturned eave corners
+        if True:
             obox(c, (cx + sx * (hx0 - 0.1), cy + sy * (hy0 - 0.1), z0 + 0.04),
                  (cx + sx * (hx0 + 0.3), cy + sy * (hy0 + 0.3), z0 + up), 0.2, 0.09, mat)
     zr = zb + rise
@@ -1642,7 +1663,7 @@ def khip(c, x0, x1, y0, y1, zb, rise, ov, up=0.3, mat='roof'):
         obox(c, (cx, cy - (hy0 - hx0), zr + 0.08), (cx, cy + (hy0 - hx0), zr + 0.08), 0.34, 0.2, mat)
     else:
         cyl(c, cx, cy, zr, zr + 0.35, 0.14, mat, 6, r2=0.04)
-    if abs(hx0 - hy0) < 0.3:
+    if abs(hx0 - hy0) < 0.3 and up > 0:
         blob(c, cx, cy, zr + 0.35, 0.1, 'gilt')
 
 
@@ -1698,8 +1719,8 @@ def iron_balcony(c, u, z, w, d=0.9):
     """Iron balcony: slab, rail bars, brackets (wall frame)."""
     with at(c, (u, 0, z)):
         bx(c, -w / 2, w / 2, -d, 0, 0, 0.07, 'metal', skip=(5,))
-        for i in range(int(w / 0.18) + 1):
-            x = -w / 2 + 0.03 + (w - 0.06) * i / int(w / 0.18)
+        for i in range(int(w / 0.24) + 1):
+            x = -w / 2 + 0.03 + (w - 0.06) * i / int(w / 0.24)
             bx(c, x - 0.012, x + 0.012, -d + 0.03, -d + 0.05, 0.07, 0.95, 'metal')
         for s in (-1, 1):
             bx(c, s * (w / 2 - 0.03) - 0.012, s * (w / 2 - 0.03) + 0.012, -d + 0.03, 0, 0.07, 0.95, 'metal')
@@ -1762,21 +1783,24 @@ def masonry(c, h, x0=-1.0, x1=1.0, th=0.3, seed=0, moss_n=4, cap=True):
 # =====================================================================
 # kit_asia_props.glb  --  stairs
 # =====================================================================
-def stairs(c, n, width=3.0, R=0.18, T=0.35):
+def stairs(c, n, width=3.0, R=0.18, T=0.35, tread='stone', wall='stone', cap='stone', edge=None, moss=True):
     """Stone flight. LOW end at the root origin (y=0), the flight climbs toward +Y in Blender = -Z in glTF.
     Colliders: one box per step band + side-wall boxes per 4 steps (an app slope can be laid over them)."""
     run, rise, hw = n * T, n * R, width / 2
     pts = [(0.0, 0.0), (run, 0.0)]
     for i in range(n, 0, -1):
         pts += [(i * T, i * R), ((i - 1) * T, i * R)]
-    polyx(c, pts, -hw + 0.3, hw - 0.3, 'stone')
-    for i in range(0, n, 2):                                        # moss on a few treads
+    polyx(c, pts, -hw + 0.3, hw - 0.3, tread)
+    if edge:                                                        # light edge line on every tread
+        for i in range(n):
+            bx(c, -hw + 0.3, hw - 0.3, i * T, i * T + 0.05, (i + 1) * R, (i + 1) * R + 0.012, edge)
+    for i in range(0, n, 2) if moss else ():                        # moss on a few treads
         bx(c, -0.9 + 0.5 * (i % 3), -0.3 + 0.5 * (i % 3), i * T + 0.05, i * T + 0.2, (i + 1) * R, (i + 1) * R + 0.012, 'moss')
     for s in (-1, 1):
         x0, x1 = (hw - 0.3, hw) if s > 0 else (-hw, -hw + 0.3)
-        polyx(c, [(0, 0), (run, 0), (run, 0.6 + rise), (0, 0.6)], x0, x1, 'stone')
+        polyx(c, [(0, 0), (run, 0), (run, 0.6 + rise), (0, 0.6)], x0, x1, wall)
         cx0, cx1 = (hw - 0.35, hw + 0.05) if s > 0 else (-hw - 0.05, -hw + 0.35)
-        polyx(c, [(0, 0.6), (run, 0.6 + rise), (run, 0.72 + rise), (0, 0.72)], cx0, cx1, 'stone')
+        polyx(c, [(0, 0.6), (run, 0.6 + rise), (run, 0.72 + rise), (0, 0.72)], cx0, cx1, cap)
     for i in range(n):
         col(c, width - 0.6, T, (i + 1) * R, cy=i * T + T / 2)
     for b in range(0, n, 4):
@@ -2059,7 +2083,7 @@ def _pb(c):
     col(c, 0.6, 0.6, 1.1)
 
 
-@kit('asia_props', 'hydrangea_bush', fp=(1.4, 1.4))
+@kit('asia_props', 'hydrangea_bush', role='plant', fp=(1.4, 1.4))
 def _hyd(c):
     for i, (x, y, z, r) in enumerate([(0, 0, 0.45, 0.6), (0.5, 0.1, 0.4, 0.42), (-0.45, -0.1, 0.42, 0.44)]):
         sphere(c, x, y, z, r, r, r * 0.85, 'foliage', seg=7, rings=3, jit=0.1, seed=i)
@@ -2070,11 +2094,11 @@ def _hyd(c):
     col(c, 1.3, 1.3, 0.95)
 
 
-@kit('asia_props', 'fern_cluster', fp=(1.2, 1.2))
+@kit('asia_props', 'fern_cluster', role='plant', fp=(1.2, 1.2))
 def _fern(c):
     for k in range(11):
         a = k * 33 + 10
-        leaf(c, 0.05 * cos(radians(a)), 0.05 * sin(radians(a)), 0.0, a, 0.85 + 0.2 * (k % 3), 0.16, 0.5, 'foliage')
+        leaf(c, 0.05 * cos(radians(a)), 0.05 * sin(radians(a)), 0.0, a, 0.45 + 0.08 * (k % 3), 0.16, 0.45, 'foliage')
     leaf(c, 0, 0, 0.0, 15, 0.5, 0.12, 0.2, 'moss')
 
 
@@ -2166,6 +2190,7 @@ def _torii(c):
 
 @kit('asia_props', 'pavilion_small', role='landmark', fp=(5.8, 5.8))
 def _pavilion(c):
+    c.extras['facing_exempt'] = 1                                    # open structure: no door/glass to verify facing
     bx(c, -2.1, 2.1, -2.1, 2.1, 0, 0.3, 'stone', bev=True)
     for sx in (-1, 1):
         for sy in (-1, 1):
@@ -2197,7 +2222,7 @@ def _fboat(c):
 # =====================================================================
 # kit_asia.glb / kit_asia_rows.glb  --  houses (every house has the 1.6 m foundation skirt)
 # =====================================================================
-def a_shell(c, W, D, floors, mats, row, tim=None):
+def a_shell(c, W, D, floors, mats, row, tim=None, belt='timber'):
     """Skirt (down to y=-1.6) + floor volumes; rows get flush side skins and a flush skirt."""
     hw, hd = W / 2, D / 2
     SK = 0.06 if row else 0.0
@@ -2209,7 +2234,7 @@ def a_shell(c, W, D, floors, mats, row, tim=None):
     for i, h in enumerate(floors):
         bx(c, -hw + SK, hw - SK, -hd, hd, zs[i], zs[i + 1], mats[i], bev=True)
         if row:
-            side_skin(c, hw, -hd, hd, zs[i], zs[i + 1], (tim or [True] * len(floors))[i])
+            side_skin(c, hw, -hd, hd, zs[i], zs[i + 1], (tim or [True] * len(floors))[i], belt=belt)
     return zs
 
 
@@ -2572,15 +2597,1127 @@ def _entrance_asia(c):
 
 
 # =====================================================================
+# COASTAL ITALY KIT  --  helpers and kit_med_props.glb
+# =====================================================================
+def mwin(c, u, z, w=0.95, h=1.45, arch=False, shut=True, lit=False, box=False, lintel=True, slats=True):
+    """Stucco window: off-white frame, dark pane, green shutters, sill (wall frame; arch = arched top)."""
+    r = w / 2
+    t = 0.08
+    with at(c, (u, 0, z)):
+        if arch:
+            poly(c, [(-r, 0), (r, 0)] + arcpts(r, 0, h - r, 0, pi, 6), -0.05, 0, 'glass_glow' if lit else 'timber')
+            archframe(c, r, 0.1, h - r, -0.1, 0, 'trim')
+        else:
+            bx(c, -r, r, -0.05, 0, 0, h, 'glass_glow' if lit else 'timber', skip=(0, 5))
+            for x0, x1, z0, z1 in ((-r - t, -r, -t, h + t), (r, r + t, -t, h + t), (-r, r, h, h + t), (-r, r, -t, 0)):
+                bx(c, x0, x1, -0.1, 0, z0, z1, 'trim', skip=(5,))
+            if lintel:
+                bx(c, -r - 0.14, r + 0.14, -0.14, 0, h + t, h + t + 0.1, 'trim', skip=(5,))
+        bx(c, -r - 0.1, r + 0.1, -0.2, 0, -0.14, -0.04, 'trim', skip=(5,))
+        if shut:
+            for s in (-1, 1):
+                x0 = s * (r + (0.0 if arch else t))
+                bx(c, min(x0, x0 + s * 0.46), max(x0, x0 + s * 0.46), -0.07, 0, 0, h, 'shutter', skip=(5,))
+                if slats and c.lod < 1:
+                    for zz in (h * 0.35, h * 0.7):
+                        bx(c, min(x0, x0 + s * 0.46) + 0.04, max(x0, x0 + s * 0.46) - 0.04, -0.09, -0.07, zz, zz + 0.03, 'shutter')
+        if box:
+            bx(c, -r - 0.05, r + 0.05, -0.4, -0.08, -0.4, -0.12, 'terracotta', skip=(5,))
+            for i in range(3):
+                blob(c, -r + (2 * r) * (i + 0.5) / 3, -0.24, -0.06, 0.14, 'foliage')
+                blob(c, -r + (2 * r) * (i + 0.5) / 3, -0.26, 0.08, 0.09, ('flower_a', 'flower_c', 'flower_b')[i])
+
+
+def mbalcony(c, u, z, w, d=0.85, pots=True):
+    """Wrought-iron balcony with terracotta flower boxes (wall frame)."""
+    iron_balcony(c, u, z, w, d)
+    if pots:
+        with at(c, (u, 0, z + 0.07)):
+            n = max(2, int(w / 0.6))
+            for i in range(n):
+                x = -w / 2 + w * (i + 0.5) / n
+                cyl(c, x, -d + 0.2, 0.0, 0.22, 0.12, 'terracotta', 6, r2=0.15)
+                blob(c, x, -d + 0.2, 0.34, 0.15, 'foliage')
+                blob(c, x + 0.03, -d + 0.18, 0.5, 0.08, ('flower_a', 'flower_c', 'flower_b')[i % 3])
+
+
+def mcornice(c, w, z, ext=0.0, d=0.28):
+    """Cornice band at wall top (wall frame). `ext` extra width each side (0 for flush row houses)."""
+    bx(c, -w / 2 - ext, w / 2 + ext, -d, 0, z - 0.1, z + 0.12, 'trim', skip=(5,))
+    bx(c, -w / 2 - ext, w / 2 + ext, -d * 0.6, 0, z - 0.25, z - 0.1, 'trim', skip=(5,))
+
+
+def lemon_pot(c, x, y, z=0.0, s=1.0):
+    """Potted lemon tree (terracotta pot, trunk, canopy, lemon fruits)."""
+    cyl(c, x, y, z, z + 0.4 * s, 0.2 * s, 'terracotta', 8, r2=0.28 * s)
+    cyl(c, x, y, z + 0.4 * s, z + 0.45 * s, 0.3 * s, 'terracotta', 8)
+    cyl(c, x, y, z + 0.45 * s, z + 1.0 * s, 0.04 * s, 'timber', 5)
+    sphere(c, x, y, z + 1.25 * s, 0.42 * s, 0.42 * s, 0.4 * s, 'foliage', seg=7, rings=3, jit=0.12, seed=3)
+    for k in range(5):
+        a = k * 1.3
+        blob(c, x + 0.36 * s * cos(a), y + 0.36 * s * sin(a), z + (1.1 + 0.15 * (k % 3)) * s, 0.065 * s, 'lemon')
+
+
+def parasol(c, x, y, z, r, h, mats=('cloth', 'trim')):
+    """Umbrella canopy: 8 alternating wedges."""
+    V = [(x, y, z + h)] + [(x + r * cos(2 * pi * i / 8), y + r * sin(2 * pi * i / 8), z) for i in range(8)]
+    F = [(0, 1 + i, 1 + (i + 1) % 8) for i in range(8)]
+    piece(c, V, F + [tuple(range(1, 9))], [mats[i % 2] for i in range(8)] + ['timber'], False)
+    cyl(c, x, y, z + h, z + h + 0.12, 0.03, 'metal', 5)
+
+
+def bougain_geo(c, w, h, nx=5, ny=6, seed=0):
+    """Bougainvillea over a wall: leaf base + dense magenta / pink flower clusters (wall frame)."""
+    bx(c, -w / 2, w / 2, -0.07, 0, 0, h, 'foliage', skip=(0, 5))
+    for j in range(ny):
+        for i in range(nx):
+            x = -w / 2 + w * (i + 0.5) / nx + (_h(i, j, seed + 1) - 0.5) * 0.3
+            z = h * (j + 0.5) / ny + (_h(i, j, seed + 2) - 0.5) * 0.3
+            blob(c, x, -0.1 - _h(i, j, seed + 3) * 0.08, z, 0.2 + _h(i, j, seed + 4) * 0.1, 'foliage')
+            blob(c, x + 0.05, -0.27, z + 0.05, 0.16 + 0.05 * _h(i, j, seed + 5), 'flower_a' if (i + j) % 3 else 'flower_b')
+
+
+def bougain_arch(c, r=1.3, spring=1.4, n=13):
+    """Garland of bougainvillea following an arch (wall frame, centred on the arch)."""
+    for k, (x, z) in enumerate(arcpts(r, 0, spring, 0, pi, n - 1)):
+        blob(c, x, -0.12, z, 0.2, 'foliage')
+        blob(c, x, -0.26, z + 0.04, 0.15 + 0.03 * (k % 2), 'flower_a' if k % 3 else 'flower_b')
+    for s in (-1, 1):
+        for j in range(3):
+            blob(c, s * (r + 0.05), -0.2, spring - 0.3 - 0.35 * j, 0.14, 'flower_a')
+            blob(c, s * (r + 0.1), -0.14, spring - 0.45 - 0.35 * j, 0.14, 'foliage')
+
+
+def stucco_wall(c, h, x0=-1.0, x1=1.0, th=0.3, band=True):
+    """Stucco wall with coping, flush ends, a few exposed-stone patches (front = -Y)."""
+    bx(c, x0, x1, -th, th, 0, h, 'wall')
+    if band:
+        bx(c, x0, x1, -th - 0.03, -th, 0, 0.18, 'trim', skip=(5,))
+    for k in range(2):
+        xm = x0 + 0.3 + (x1 - x0 - 0.9) * _h(k, int(h * 3), 9)
+        bx(c, xm, xm + 0.5, -th - 0.02, -th, h * 0.35, h * 0.35 + 0.35, 'stone', skip=(5,))
+    bx(c, x0, x1, -th - 0.07, th + 0.07, h, h + 0.12, 'trim')
+
+
+# ---- stairs: terracotta treads, stone edge lines, stucco side walls with coping
+for _n, _steps, _fp in (('med_stairs_s', 5, (3.0, 1.75)), ('med_stairs_m', 10, (3.0, 3.5)), ('med_stairs_l', 16, (3.0, 5.6))):
+    kit('med_props', _n, fp=_fp)(lambda c, n=_steps: stairs(c, n, tread='terracotta', wall='wall', cap='trim', edge='stone', moss=False))
+
+
+@kit('med_props', 'med_landing', fp=(3.0, 3.0))
+def _mlanding(c):
+    bx(c, -1.2, 1.2, 0, 3, 0, 0.2, 'terracotta', bev=True)
+    for k in range(3):
+        bx(c, -1.2, 1.2, k + 0.95, k + 1.0, 0.2, 0.212, 'stone')
+    for s in (-1, 1):
+        x0, x1 = (1.2, 1.5) if s > 0 else (-1.5, -1.2)
+        bx(c, x0, x1, 0, 3, 0, 0.6, 'wall')
+        bx(c, x0 - 0.04, x1 + 0.04, -0.02, 3.02, 0.6, 0.72, 'trim')
+        col(c, 0.4, 3.0, 0.72, cx=s * 1.3, cy=1.5)
+    col(c, 2.4, 3.0, 0.2, cy=1.5)
+    c.extras.update(rise=0.0, run=3.0, width=3.0, steps=0, step_rise=0.0, step_tread=0.0, climb='flat')
+
+
+# ---- walls and fences (tile along X, flush ends at +-1)
+@kit('med_props', 'terrace_wall_section', fp=(2.0, 0.7))
+def _tws(c):
+    stucco_wall(c, 1.5)
+    col(c, 2.0, 0.74, 1.62)
+
+
+@kit('med_props', 'terrace_wall_tall', fp=(2.0, 0.9))
+def _twt(c):
+    stucco_wall(c, 3.0, th=0.4)
+    col(c, 2.0, 0.94, 3.12)
+
+
+@kit('med_props', 'terrace_wall_corner', fp=(2.0, 2.0))
+def _twc(c):
+    bx(c, -0.3, 0.3, -0.3, 0.3, 0, 1.5, 'wall')
+    bx(c, 0.3, 1.0, -0.3, 0.3, 0, 1.5, 'wall')
+    bx(c, -0.3, 0.3, 0.3, 1.0, 0, 1.5, 'wall')
+    for a, b, d, e in ((-0.37, 0.37, -0.37, 0.37), (0.3, 1.0, -0.37, 0.37), (-0.37, 0.37, 0.3, 1.0)):
+        bx(c, a, b, d, e, 1.5, 1.62, 'trim')
+    bx(c, -0.33, 1.0, -0.33, -0.3, 0, 0.18, 'trim', skip=(5,))
+    bx(c, -0.33, -0.3, -0.33, 1.0, 0, 0.18, 'trim', skip=(5,))
+    col(c, 1.3, 0.74, 1.62, cx=0.35)
+    col(c, 0.74, 0.7, 1.62, cy=0.65)
+
+
+@kit('med_props', 'parapet_wall_section', fp=(2.0, 0.6))
+def _parapet(c):
+    masonry(c, 1.0, th=0.25, seed=6, moss_n=0)
+    for i in range(3):                                          # thin iron handrail on slim posts
+        x = -0.85 + 0.85 * i
+        bx(c, x - 0.015, x + 0.015, -0.015, 0.015, 1.12, 1.5, 'metal')
+    obox(c, (-1.0, 0, 1.5), (1.0, 0, 1.5), 0.03, 0.03, 'metal')
+    obox(c, (-1.0, 0, 1.3), (1.0, 0, 1.3), 0.02, 0.02, 'metal')
+    col(c, 2.0, 0.62, 1.12)
+
+
+@kit('med_props', 'garden_wall_low', fp=(2.0, 0.5))
+def _gwl(c):
+    stucco_wall(c, 1.0, th=0.22)
+    col(c, 2.0, 0.5, 1.12)
+
+
+@kit('med_props', 'picket_fence_section', fp=(2.0, 0.1))
+def _picket(c):
+    for s in (-1, 1):
+        bx(c, 0.94 if s > 0 else -1.0, 1.0 if s > 0 else -0.94, -0.04, 0.04, 0, 1.1, 'shutter')
+    for z in (0.25, 0.75):
+        bx(c, -1, 1, 0.03, 0.08, z, z + 0.08, 'shutter')
+    for i in range(10):
+        x = -0.9 + 0.2 * i
+        poly(c, [(x, 0), (x + 0.14, 0), (x + 0.14, 0.95), (x + 0.07, 1.05), (x, 0.95)], -0.03, 0.03, 'shutter')
+    col(c, 2.0, 0.12, 1.1)
+
+
+# ---- attachables (role prop, extras attach 1, no collider)
+@kit('med_props', 'balcony_iron_small', fp=(1.4, 0.9), attach=True)
+def _bis(c):
+    mbalcony(c, 0, 0, 1.3)
+
+
+@kit('med_props', 'balcony_iron_wide', fp=(3.0, 0.9), attach=True)
+def _biw(c):
+    mbalcony(c, 0, 0, 2.8)
+
+
+@kit('med_props', 'awning_striped', fp=(2.4, 1.1), attach=True)
+def _awn_s(c):
+    awning(c, 0, 0.0, 2.4, d=1.0, drop=0.4)
+
+
+@kit('med_props', 'awning_white', fp=(2.4, 1.1), attach=True)
+def _awn_w(c):
+    n = 6
+    for i in range(n):
+        x = -1.2 + 2.4 * (i + 0.5) / n
+        obox(c, (x, -0.05, 0.4), (x, -1.0, 0.0), 2.4 / n, 0.06, 'trim', up=(1, 0, 0))
+    bx(c, -1.2, 1.2, -1.05, -0.98, -0.1, 0.0, 'trim')
+    obox(c, (-1.15, 0, -0.2), (-1.15, -0.95, 0.0), 0.03, 0.03, 'metal')
+    obox(c, (1.15, 0, -0.2), (1.15, -0.95, 0.0), 0.03, 0.03, 'metal')
+
+
+@kit('med_props', 'bougainvillea_panel', fp=(2.0, 0.4), attach=True)
+def _bpanel(c):
+    bougain_geo(c, 2.0, 2.5, 5, 6)
+
+
+@kit('med_props', 'bougainvillea_arch', fp=(3.0, 0.4), attach=True)
+def _barch(c):
+    bougain_arch(c)
+
+
+@kit('med_props', 'hanging_sign_iron', fp=(1.4, 0.8), attach=True)
+def _hsign(c):
+    bx(c, -0.06, 0.06, -0.04, 0, -0.1, 0.9, 'metal', skip=(5,))
+    pts = [(0, -0.02, 0.8), (0, -0.25, 0.95), (0, -0.55, 0.92), (0, -0.85, 0.82)]
+    for a, b in zip(pts[:-1], pts[1:]):
+        obox(c, a, b, 0.035, 0.035, 'metal')
+    for z, y in ((0.55, -0.12), (0.4, -0.2)):
+        obox(c, (0, -0.02, z + 0.3), (0, y - 0.3, z), 0.025, 0.025, 'metal')
+    for x in (-0.3, 0.3):
+        obox(c, (x, -0.6, 0.93), (x, -0.6, 0.62), 0.012, 0.012, 'metal')
+    bx(c, -0.4, 0.4, -0.64, -0.58, 0.18, 0.62, 'sign')              # blank board
+    for x0, x1, z0, z1 in ((-0.43, -0.4, 0.15, 0.65), (0.4, 0.43, 0.15, 0.65), (-0.43, 0.43, 0.62, 0.65), (-0.43, 0.43, 0.15, 0.18)):
+        bx(c, x0, x1, -0.66, -0.56, z0, z1, 'timber')
+    lantern_box(c, 0, -0.85, 0.2, 0.2, 0.3)
+
+
+def ornate_lantern_geo(c):
+    bx(c, -0.07, 0.07, -0.04, 0, -0.1, 0.5, 'metal', skip=(5,))
+    pts = [(0, -0.02, 0.35), (0, -0.2, 0.5), (0, -0.4, 0.5), (0, -0.55, 0.38)]
+    for a, b in zip(pts[:-1], pts[1:]):
+        obox(c, a, b, 0.035, 0.035, 'metal')
+    blob(c, 0, -0.2, 0.55, 0.05, 'gilt')
+    lantern_box(c, 0, -0.55, -0.15, 0.3, 0.5)
+
+
+@kit('med_props', 'wall_lantern_ornate', fp=(0.6, 0.7), attach=True)
+def _wlo(c):
+    ornate_lantern_geo(c)
+
+
+@kit('med_props', 'seahorse_plaque', fp=(1.0, 0.15), attach=True)
+def _seahorse(c):
+    bx(c, -0.45, 0.45, -0.05, 0, 0, 1.4, 'majolica', skip=(5,))
+    for x0, x1, z0, z1 in ((-0.5, -0.45, -0.05, 1.45), (0.45, 0.5, -0.05, 1.45), (-0.5, 0.5, 1.4, 1.45), (-0.5, 0.5, -0.05, 0.0)):
+        bx(c, x0, x1, -0.08, 0, z0, z1, 'trim', skip=(5,))
+    sh = [(-0.05, 1.15), (0.1, 1.2), (0.22, 1.1), (0.15, 0.98), (0.2, 0.85), (0.12, 0.65), (0.18, 0.45), (0.08, 0.3),
+          (-0.08, 0.3), (-0.14, 0.4), (-0.04, 0.5), (-0.1, 0.7), (-0.18, 0.85), (-0.14, 1.0), (-0.2, 1.1)]
+    poly(c, sh, -0.08, -0.05, 'water')
+
+
+@kit('med_props', 'shrine_niche', fp=(0.8, 0.5), attach=True)
+def _niche(c):
+    bx(c, -0.35, 0.35, -0.2, 0, 0, 0.95, 'trim', skip=(5,), bev=True)
+    poly(c, [(-0.22, 0.1), (0.22, 0.1)] + arcpts(0.22, 0, 0.55, 0, pi, 5), -0.23, -0.2, 'timber')
+    blob(c, 0, -0.26, 0.35, 0.09, 'wall')
+    bx(c, -0.05, 0.05, -0.28, -0.24, 0.12, 0.2, 'glass_glow')
+    gable(c, -0.4, 0.4, -0.3, 0.0, 0.95, 0.25, 'y', 0.06, 0.08, ridge=False)
+
+
+@kit('med_props', 'laundry_line', fp=(3.0, 0.1), attach=True)
+def _laundry(c):
+    pts = [(-1.5 + 0.25 * k, 0, -0.15 * (1 - ((k - 6) / 6.0) ** 2)) for k in range(13)]
+    for a, b in zip(pts[:-1], pts[1:]):
+        obox(c, a, b, 0.015, 0.015, 'timber')
+    for x, m, w, h in ((-0.8, 'cloth', 0.45, 0.55), (0.0, 'flag_c', 0.5, 0.7), (0.8, 'flag_a', 0.4, 0.5)):
+        z = -0.15 * (1 - (x / 1.5) ** 2)
+        bx(c, x - w / 2, x + w / 2, -0.015, 0.015, z - h, z - 0.02, m)
+        bx(c, x - w / 2 - 0.01, x - w / 2 + 0.03, -0.02, 0.02, z - 0.1, z + 0.0, 'wood_light')
+
+
+@kit('med_props', 'bunting_string', fp=(4.0, 0.1), attach=True)
+def _bunting(c):
+    f = lambda x: -0.35 * (1 - (x / 2.0) ** 2)
+    xs = [-2.0 + 4.0 * k / 12 for k in range(13)]
+    for a, b in zip(xs[:-1], xs[1:]):
+        obox(c, (a, 0, f(a)), (b, 0, f(b)), 0.015, 0.015, 'timber')
+    for i in range(12):
+        x = -1.83 + (3.66 * i) / 11
+        poly(c, [(x - 0.11, f(x)), (x + 0.11, f(x)), (x, f(x) - 0.28)], -0.008, 0.008, ('flag_a', 'flag_b', 'flag_c')[i % 3])
+
+
+# ---- ground props
+@kit('med_props', 'amphora_big', fp=(0.8, 0.8))
+def _amphora(c):
+    prof = [(0.15, 0.0), (0.3, 0.2), (0.38, 0.5), (0.3, 0.75), (0.13, 0.95), (0.13, 1.02), (0.2, 1.1)]
+    for (r0, z0), (r1, z1) in zip(prof[:-1], prof[1:]):
+        cyl(c, 0, 0, z0, z1, r0, 'terracotta', 8, r2=r1)
+    for s in (-1, 1):
+        obox(c, (s * 0.15, 0, 0.98), (s * 0.34, 0, 0.7), 0.05, 0.05, 'terracotta')
+    col(c, 0.7, 0.7, 1.1)
+
+
+@kit('med_props', 'flower_pot_big', fp=(0.9, 0.9))
+def _fpb(c):
+    cyl(c, 0, 0, 0, 0.5, 0.25, 'terracotta', 8, r2=0.36)
+    cyl(c, 0, 0, 0.5, 0.58, 0.39, 'terracotta', 8)
+    for i, (x, y) in enumerate(((0, 0), (0.22, 0.05), (-0.2, 0.08), (0.05, -0.22), (0.05, 0.25))):
+        sphere(c, x, y, 0.72, 0.2, 0.2, 0.16, 'foliage', seg=6, rings=3)
+        blob(c, x, y, 0.9, 0.11, ('flower_a', 'flower_b', 'flower_c', 'flower_a', 'flower_b')[i])
+    col(c, 0.75, 0.75, 0.95)
+
+
+@kit('med_props', 'lemon_tree_pot', fp=(1.0, 1.0))
+def _ltp(c):
+    lemon_pot(c, 0, 0, 0.0, 1.0)
+    col(c, 0.7, 0.7, 1.8)
+
+
+@kit('med_props', 'herb_planter', fp=(1.1, 0.5))
+def _herb(c):
+    bx(c, -0.5, 0.5, -0.2, 0.2, 0, 0.35, 'terracotta', bev=True)
+    for i in range(5):
+        sphere(c, -0.4 + 0.2 * i, 0, 0.45, 0.13, 0.13, 0.12, 'foliage', seg=5, rings=3)
+    blob(c, 0.1, 0.0, 0.58, 0.05, 'flower_c')
+    col(c, 1.0, 0.4, 0.6)
+
+
+@kit('med_props', 'cafe_table_umbrella', fp=(2.6, 2.6))
+def _ctu(c):
+    cyl(c, 0, 0, 0.7, 0.75, 0.45, 'wood_light', 10)
+    cyl(c, 0, 0, 0.0, 0.7, 0.04, 'metal', 6)
+    cyl(c, 0, 0, 0.0, 0.06, 0.25, 'metal', 6)
+    for a in (0.0, pi):
+        x, y = 0.85 * cos(a), 0.85 * sin(a)
+        bx(c, x - 0.22, x + 0.22, y - 0.22, y + 0.22, 0.44, 0.48, 'wood_light')
+        for sx in (-0.2, 0.2):
+            for sy in (-0.2, 0.2):
+                bx(c, x + sx - 0.015, x + sx + 0.015, y + sy - 0.015, y + sy + 0.015, 0.0, 0.44, 'metal')
+        bx(c, x + 0.2 * cos(a) - 0.2 * abs(sin(a)) - 0.02, x + 0.2 * cos(a) + 0.2 * abs(sin(a)) + 0.02,
+           y + 0.2 * sin(a) - 0.2 * abs(cos(a)) - 0.02, y + 0.2 * sin(a) + 0.2 * abs(cos(a)) + 0.02, 0.5, 0.95, 'wood_light')
+    cyl(c, 0.0, 0.0, 0.75, 2.2, 0.025, 'metal', 5)
+    parasol(c, 0, 0, 2.2, 1.25, 0.4)
+    col(c, 2.2, 1.0, 0.95)
+
+
+@kit('med_props', 'parasol_big', fp=(3.2, 3.2))
+def _pbig(c):
+    cyl(c, 0, 0, 0, 0.12, 0.3, 'stone', 8)
+    cyl(c, 0, 0, 0.12, 2.6, 0.04, 'wood_light', 6)
+    parasol(c, 0, 0, 2.5, 1.6, 0.55, ('cloth', 'trim'))
+    col(c, 0.5, 0.5, 2.5)
+
+
+@kit('med_props', 'fruit_stand', fp=(2.0, 1.0))
+def _fruit(c):
+    for sx in (-0.9, 0.9):
+        bx(c, sx - 0.04, sx + 0.04, -0.4, -0.32, 0, 1.0, 'wood_light')
+        bx(c, sx - 0.04, sx + 0.04, 0.32, 0.4, 0, 1.6, 'wood_light')
+    bx(c, -1.0, 1.0, -0.45, 0.35, 0.6, 0.7, 'wood_light')
+    bx(c, -1.0, 1.0, -0.5, 0.4, 0.0, 0.1, 'wood_light')
+    for i, m in enumerate(('lemon', 'terracotta', 'lemon', 'flower_a')):
+        x = -0.75 + 0.5 * i
+        bx(c, x - 0.22, x + 0.22, -0.35, 0.05, 0.7, 0.84, 'wood_light')
+        for k in range(4):
+            blob(c, x - 0.12 + 0.08 * k, -0.15 + 0.05 * (k % 2), 0.9, 0.07, m)
+    obox(c, (0, 0.38, 1.6), (0, -0.55, 1.35), 2.0, 0.05, 'cloth', up=(1, 0, 0))
+    col(c, 2.0, 0.9, 1.0)
+
+
+@kit('med_props', 'fish_crate_stack', fp=(1.3, 0.9))
+def _fish(c):
+    bx(c, -0.6, 0.05, -0.4, 0.1, 0, 0.35, 'wood_light', bev=True)
+    bx(c, -0.05, 0.6, -0.3, 0.3, 0, 0.35, 'wood_light', bev=True)
+    bx(c, -0.4, 0.2, -0.3, 0.1, 0.35, 0.7, 'wood_light', bev=True)
+    for k in range(5):
+        sphere(c, -0.45 + 0.17 * k, -0.15, 0.4 if k < 3 else 0.74, 0.1, 0.045, 0.045, 'trim', seg=5, rings=3)
+    col(c, 1.3, 0.9, 0.7)
+
+
+@kit('med_props', 'bench_stone', fp=(1.8, 0.6))
+def _bstone(c):
+    for sx in (-0.7, 0.7):
+        bx(c, sx - 0.12, sx + 0.12, -0.25, 0.25, 0, 0.4, 'stone', bev=True)
+    bx(c, -0.9, 0.9, -0.28, 0.28, 0.4, 0.52, 'stone', bev=True)
+    col(c, 1.8, 0.56, 0.52)
+
+
+@kit('med_props', 'lamp_post_med', fp=(0.7, 0.7))
+def _lpm(c):
+    cyl(c, 0, 0, 0, 0.3, 0.2, 'metal', 8, r2=0.14, bev=True)
+    cyl(c, 0, 0, 0.3, 3.3, 0.06, 'metal', 8)
+    cyl(c, 0, 0, 1.0, 1.1, 0.1, 'metal', 8)
+    for s in (-1, 1):
+        obox(c, (0, 0, 3.0), (s * 0.4, 0, 3.35), 0.035, 0.035, 'metal')
+    cyl(c, 0, 0, 3.3, 3.38, 0.14, 'metal', 8)
+    lantern_box(c, 0, 0, 3.38, 0.4, 0.6)
+    col(c, 0.4, 0.4, 3.4)
+
+
+@kit('med_props', 'fountain_wall', fp=(1.4, 0.9), attach=True)
+def _fwall(c):
+    bx(c, -0.6, 0.6, -0.12, 0, 0, 1.8, 'stone', bev=True, skip=(5,))
+    poly(c, [(-0.3, 1.2), (0.3, 1.2)] + arcpts(0.3, 0, 1.2, 0, pi, 5), -0.16, -0.12, 'wall')
+    cyl(c, 0, -0.2, 1.0, 1.05, 0.05, 'gilt', 6)
+    tube(c, 0, -0.5, 0.25, 0.55, 0.42, 0.5, 'stone', seg=10, bev=True)
+    cyl(c, 0, -0.5, 0.05, 0.38, 0.45, 'water', 10)
+    blob(c, 0, -0.14, 1.45, 0.08, 'gilt')
+
+
+# ---- plants and trees
+@kit('med_props', 'olive_tree', fp=(4.0, 4.0), budget='tree')
+def _olive(c):
+    limb(c, [(0, 0, 0), (-0.15, 0.1, 0.8), (0.2, 0.0, 1.5), (-0.1, -0.1, 2.3)], 0.5, 0.28)
+    limb(c, [(-0.1, -0.1, 2.1), (-0.8, 0.2, 3.0)], 0.2, 0.12)
+    limb(c, [(0.1, 0.0, 2.2), (0.9, -0.1, 3.1)], 0.2, 0.12)
+    for i, (x, y, z, r) in enumerate([(0, 0, 3.8, 1.5), (1.2, -0.2, 3.5, 1.1), (-1.2, 0.3, 3.4, 1.2), (0.1, 0.1, 4.7, 1.0), (0.3, -1.0, 3.3, 0.9)]):
+        sphere(c, x, y, z, r, r, r * 0.65, 'foliage', seg=8, rings=3, jit=0.15, seed=i + 60)
+    col(c, 0.6, 0.6, 2.4)
+
+
+@kit('med_props', 'cypress_tall', fp=(1.8, 1.8), budget='tree')
+def _cypress(c):
+    cyl(c, 0, 0, 0, 1.0, 0.16, 'timber', 6, r2=0.12)
+    prof = [(0.55, 0.8), (0.8, 2.0), (0.88, 3.6), (0.8, 5.2), (0.55, 6.7), (0.28, 7.6), (0.0, 8.2)]
+    for (r0, z0), (r1, z1) in zip(prof[:-1], prof[1:]):
+        cyl(c, 0, 0, z0, z1, r0, 'foliage', 7, r2=r1)
+    col(c, 0.4, 0.4, 2.0)
+
+
+@kit('med_props', 'umbrella_pine', fp=(7.0, 7.0), budget='tree')
+def _upine(c):
+    limb(c, [(0, 0, 0), (0.15, 0.1, 2.0), (-0.1, 0.0, 4.5), (0.2, -0.1, 6.5), (0.0, 0.0, 7.8)], 0.55, 0.3)
+    for s in range(3):
+        a = s * 2.1
+        limb(c, [(0, 0, 7.4), (1.5 * cos(a), 1.5 * sin(a), 8.3), (2.6 * cos(a), 2.6 * sin(a), 8.7)], 0.22, 0.14)
+    for i, (x, y, z, r) in enumerate([(0, 0, 8.8, 3.4), (2.4, 0.8, 8.5, 2.2), (-2.4, -0.8, 8.5, 2.3), (0.4, -2.4, 8.4, 2.0), (-0.4, 2.4, 8.5, 2.0)]):
+        sphere(c, x, y, z, r, r, r * 0.3, 'foliage', seg=9, rings=3, jit=0.1, seed=i + 70)
+    col(c, 0.7, 0.7, 7.5)
+
+
+@kit('med_props', 'agave_cluster', role='plant', fp=(1.4, 1.4))
+def _agave(c):
+    for k in range(12):
+        a = k * 30 + 7
+        leaf(c, 0.04 * cos(radians(a)), 0.04 * sin(radians(a)), 0.0, a, 0.45 + 0.08 * (k % 3), 0.2, 0.28, 'foliage')
+    blob(c, 0, 0, 0.12, 0.08, 'moss')
+
+
+@kit('med_props', 'prickly_pear', role='plant', fp=(1.4, 1.4))
+def _pear(c):
+    pads = [(0, 0, 0.3, 0.3), (0.35, 0.0, 0.65, 0.26), (-0.3, 0.1, 0.7, 0.25), (0.45, 0.0, 1.0, 0.22), (-0.1, -0.1, 1.0, 0.24)]
+    for i, (x, y, z, r) in enumerate(pads):
+        sphere(c, x, y, z, r, r * 0.3, r * 1.1, 'foliage', seg=6, rings=3, jit=0.08, seed=i + 80)
+    for x, z in ((0.45, 1.25), (-0.1, 1.28), (0.35, 0.9)):
+        blob(c, x, -0.08, z, 0.07, 'flower_a')
+    col(c, 1.0, 0.5, 1.2)
+
+
+@kit('med_props', 'oleander_bush', role='plant', fp=(1.6, 1.6))
+def _oleander(c):
+    for i, (x, y, z, r) in enumerate([(0, 0, 0.7, 0.7), (0.5, 0.1, 0.6, 0.5), (-0.5, -0.1, 0.65, 0.52)]):
+        sphere(c, x, y, z, r, r, r * 1.0, 'foliage', seg=7, rings=3, jit=0.12, seed=i + 90)
+    for k in range(10):
+        a = k * 2.4
+        blob(c, 0.55 * cos(a), 0.55 * sin(a), 1.0 + 0.25 * _h(k, 1, 9), 0.1, ('flower_b', 'flower_c')[k % 2])
+    col(c, 1.4, 1.4, 1.5)
+
+
+@kit('med_props', 'bougainvillea_bush', role='plant', fp=(1.8, 1.8))
+def _bbush(c):
+    for i, (x, y, z, r) in enumerate([(0, 0, 0.6, 0.7), (0.55, 0.1, 0.55, 0.5), (-0.5, 0.0, 0.6, 0.5)]):
+        sphere(c, x, y, z, r, r, r * 0.9, 'foliage', seg=7, rings=3, jit=0.12, seed=i + 100)
+    for k in range(16):
+        a = k * 2.4
+        blob(c, 0.6 * cos(a), 0.6 * sin(a), 0.7 + 0.45 * _h(k, 2, 9), 0.13, 'flower_a' if k % 4 else 'flower_b')
+    col(c, 1.5, 1.5, 1.4)
+
+
+# ---- boats and rocks
+def gozzo(c, hull):
+    """Wooden fishing boat ~4.5 m: coloured hull, bench, engine box, oar."""
+    outer = [(0, -2.25), (0.45, -1.7), (0.72, -0.6), (0.78, 0.7), (0.66, 1.7), (0.5, 2.25),
+             (-0.5, 2.25), (-0.66, 1.7), (-0.78, 0.7), (-0.72, -0.6), (-0.45, -1.7)]
+    inner = [(x * 0.86, y * 0.9) for x, y in outer]
+    ringprism(c, outer, inner, 0.0, 0.65, hull, 'wood_light', 'trim')
+    polyx(c, [(-2.1, 0.0), (2.1, 0.0), (2.1, 0.12), (-2.1, 0.12)], -0.65, 0.65, 'wood_light')
+    bx(c, -0.05, 0.05, -2.3, -1.7, 0.4, 0.85, hull)                 # raised stem
+    for y in (-0.7, 0.3, 1.2):
+        bx(c, -0.62, 0.62, y, y + 0.22, 0.32, 0.38, 'wood_light')
+    bx(c, -0.3, 0.3, 1.5, 2.0, 0.12, 0.55, 'metal', bev=True)
+    obox(c, (0.4, 0.8, 0.7), (1.1, -1.2, 0.55), 0.05, 0.05, 'wood_light')
+    bx(c, 0.9, 1.15, -1.45, -1.0, 0.5, 0.6, 'wood_light')
+    col(c, 1.6, 4.5, 0.65)
+
+
+for _n, _h_ in (('gozzo_a', 'hull_a'), ('gozzo_b', 'hull_b'), ('gozzo_c', 'hull_c')):
+    kit('med_props', _n, role='boat', fp=(1.6, 4.5))(lambda c, hh=_h_: gozzo(c, hh))
+
+
+@kit('med_props', 'sea_stack', fp=(3.0, 3.0))
+def _stack(c):
+    sphere(c, 0, 0, 3.5, 1.3, 1.2, 3.5, 'stone', seg=8, rings=6, jit=0.18, seed=11)
+    sphere(c, 0.3, 0.1, 1.0, 1.8, 1.6, 1.0, 'stone', seg=8, rings=4, jit=0.2, seed=12)
+    sphere(c, -0.2, 0.0, 6.7, 0.6, 0.55, 0.5, 'foliage', seg=6, rings=3, jit=0.2, seed=13)
+    col(c, 2.4, 2.4, 7.0)
+
+
+@kit('med_props', 'cliff_chunk_a', role='rock', fp=(11.0, 9.0))
+def _cliff_a(c):
+    sphere(c, 0, 0, 3.0, 5.4, 4.4, 3.2, 'stone', seg=10, rings=6, jit=0.3, seed=21)
+    sphere(c, 2.0, 1.0, 5.4, 2.6, 2.2, 1.4, 'foliage', seg=7, rings=3, jit=0.25, seed=22)
+    col(c, 9.0, 7.5, 5.0, z0=0.0)
+
+
+@kit('med_props', 'cliff_chunk_b', role='rock', fp=(7.0, 6.0))
+def _cliff_b(c):
+    sphere(c, 0, 0, 2.6, 3.4, 3.0, 2.8, 'stone', seg=9, rings=6, jit=0.3, seed=31)
+    sphere(c, -1.0, 0.4, 4.6, 1.6, 1.4, 1.0, 'moss', seg=6, rings=3, jit=0.25, seed=32)
+    col(c, 5.8, 5.0, 4.4, z0=0.0)
+
+
+# =====================================================================
+# kit_med.glb / kit_med_rows.glb  --  pastel stucco houses (skirt to y=-1.6), landmarks, library
+# =====================================================================
+TAN20 = 0.364                                            # tan(20 deg): low roof pitch
+
+
+def m_roof(c, W, D, zb, axis, row, hip=False, ov=0.4, oe=0.3):
+    """Terracotta barrel-tile roof, ~20 deg pitch. Rows: gable only, flush shared sides (no overhang there)."""
+    hw, hd = W / 2, D / 2
+    if row:
+        if axis == 'y':
+            ov = 0.0
+        else:
+            oe = 0.0
+    if hip and not row:
+        rise = (min(hw, hd) + ov) * TAN20
+        khip(c, -hw, hw, -hd, hd, zb, rise, ov, up=0.0)
+        return rise
+    hs = (D if axis == 'x' else W) / 2
+    rise = hs * TAN20
+    gable(c, -hw, hw, -hd, hd, zb, rise, axis, ov, oe, 'roof', 'wall', 'trim', True, 'roof')
+    return rise
+
+
+def m_belts(c, W, D, zs, row):
+    """Floor-line belts, top cornice (flush at the sides for rows)."""
+    with on(c, 'F', 0, 0, W, D):
+        for z in zs[1:-1]:
+            bx(c, -W / 2, W / 2, -0.08, 0, z - 0.08, z + 0.08, 'trim', skip=(5,))
+        mcornice(c, W, zs[-1], 0.0, 0.3)
+    with on(c, 'B', 0, 0, W, D):
+        mcornice(c, W, zs[-1], 0.0, 0.3)
+
+
+def m_backsides(c, W, D, zs, fl, row):
+    for face, wd in (('B', W), ('L', D), ('R', D)):
+        if row and face in 'LR':
+            continue
+        for i, h in enumerate(fl):
+            with on(c, face, 0, zs[i], W, D):
+                for u in ([-wd * 0.25, wd * 0.25] if face == 'B' else [0.0]):
+                    mwin(c, u, (h - 1.4) / 2 + 0.25, 0.9, 1.4, shut=False, lintel=False, slats=False)
+        if not row and face != 'B':
+            with on(c, face, 0, 0, W, D):
+                mcornice(c, wd, zs[-1], 0.0, 0.3)
+
+
+def _m_a(c, row):
+    W, D, fl = 6, 6, [2.8, 2.7, 2.6, 2.5]
+    zs = a_shell(c, W, D, fl, ['wall'] * 4, row, tim=[False] * 4, belt='trim')
+    with on(c, 'F', 0, 0, W, D):
+        door_geo(c, 0, 1.3, 2.3, True, 'trim')
+        for u in (-1.9, 1.9):
+            mwin(c, u, 0.9, 0.9, 1.5, arch=True)
+    for i in (1, 2, 3):
+        with on(c, 'F', 0, zs[i], W, D):
+            for u in (-1.7, 1.7):
+                mwin(c, u, 0.55, 0.9, 1.5)
+                if i < 3:
+                    mbalcony(c, u, 0.4, 1.3)
+    m_belts(c, W, D, zs, row)
+    m_backsides(c, W, D, zs, fl, row)
+    rise = m_roof(c, W, D, zs[-1], 'x', row, hip=True)
+    col(c, W, D, zs[-1] + rise)
+
+
+def _m_b(c, row):
+    W, D, fl = 7, 6, [3.0, 2.8, 2.6]
+    zs = a_shell(c, W, D, fl, ['wall'] * 3, row, tim=[False] * 3, belt='trim')
+    with on(c, 'F', 0, 0, W, D):
+        door_geo(c, 2.3, 1.3, 2.4, True, 'trim')
+        mwin(c, -1.3, 0.5, 2.3, 2.3, arch=True, lit=True, shut=False)       # arched shop window
+        awning(c, -1.3, 2.75, 2.9)
+    for i in (1, 2):
+        with on(c, 'F', 0, zs[i], W, D):
+            for u in (-2.2, 0.0, 2.2):
+                mwin(c, u, 0.5, 0.95, 1.5)
+    m_belts(c, W, D, zs, row)
+    m_backsides(c, W, D, zs, fl, row)
+    rise = m_roof(c, W, D, zs[-1], 'x', row, hip=True)
+    col(c, W, D, zs[-1] + rise)
+
+
+def _m_c(c, row):
+    W, D, fl = 7, 6, [2.8, 2.7, 2.6]
+    hw, hd = W / 2, D / 2
+    zs = a_shell(c, W, D, fl, ['wall'] * 3, row, tim=[False] * 3, belt='trim')
+    zb = zs[-1]
+    with on(c, 'F', 0, 0, W, D):
+        door_geo(c, -1.8, 1.2, 2.3, True, 'trim')
+        mwin(c, 1.8, 0.7, 1.1, 1.6, arch=True)
+    for i in (1, 2):
+        with on(c, 'F', 0, zs[i], W, D):
+            for u in (-2.0, 0.0, 2.0):
+                mwin(c, u, 0.5, 0.95, 1.5)
+            if i == 1:
+                mbalcony(c, 0, 0.35, 2.2)
+    m_belts(c, W, D, zs, row)
+    m_backsides(c, W, D, zs, fl, row)
+    sx = 0.0 if row else 0.1                                              # roof terrace with parapet, pergola, lemon tree
+    bx(c, -hw, hw, -hd, hd, zb, zb + 0.1, 'terracotta')
+    for a, b, d, e in ((-hw, hw, -hd, -hd + 0.25), (-hw, hw, hd - 0.25, hd), (-hw, -hw + 0.25, -hd, hd), (hw - 0.25, hw, -hd, hd)):
+        bx(c, a, b, d, e, zb + 0.1, zb + 1.0, 'wall')
+        bx(c, a, b, d, e, zb + 1.0, zb + 1.1, 'trim')
+    for px in (-2.4, 0.4):
+        for py in (-1.2, 1.4):
+            bx(c, px - 0.1, px + 0.1, py - 0.1, py + 0.1, zb + 0.1, zb + 2.5, 'timber')
+    for py in (-1.2, 1.4):
+        bx(c, -2.6, 0.6, py - 0.1, py + 0.1, zb + 2.5, zb + 2.65, 'wood_light')
+    for i in range(7):
+        x = -2.5 + 0.5 * i
+        bx(c, x - 0.04, x + 0.04, -1.3, 1.5, zb + 2.65, zb + 2.72, 'wood_light')
+    blob(c, -1.0, 0.1, zb + 2.8, 0.3, 'foliage')
+    blob(c, 0.0, 0.3, zb + 2.8, 0.2, 'flower_a')
+    lemon_pot(c, 2.3, 1.6, zb + 0.1, 0.9)
+    col(c, W, D, zb + 1.1)
+
+
+def _m_d(c, row):
+    W, D, fl = 5, 6, [2.8, 2.6, 2.5, 2.4]
+    zs = a_shell(c, W, D, fl, ['wall'] * 4, row, tim=[False] * 4, belt='trim')
+    with on(c, 'F', 0, 0, W, D):
+        door_geo(c, -1.0, 1.2, 2.3, True, 'trim')
+        mwin(c, 1.3, 0.8, 0.9, 1.6, arch=True)
+    for i in (1, 2, 3):
+        with on(c, 'F', 0, zs[i], W, D):
+            for u in (-1.2, 1.2):
+                mwin(c, u, 0.5, 0.85, 1.6, arch=True)
+    with on(c, 'F', 0, zs[1], W, D):
+        mbalcony(c, 0, 0.3, 3.2)                                           # one wide iron balcony
+    m_belts(c, W, D, zs, row)
+    m_backsides(c, W, D, zs, fl, row)
+    rise = m_roof(c, W, D, zs[-1], 'y', row)
+    col(c, W, D, zs[-1] + rise)
+
+
+def _m_e(c, row):
+    W, D, fl = 7, 6, [2.6, 2.4]
+    hw, hd = W / 2, D / 2
+    zs = a_shell(c, W, D, fl, ['wall', 'wall'], row, tim=[False, False], belt='trim')
+    with on(c, 'F', 0, 0, W, D):
+        door_geo(c, 0.6, 1.2, 2.2, True, 'trim')
+        mwin(c, 2.3, 0.8, 0.9, 1.4)
+        for i in range(8):                                                  # external stone stair to the upper door
+            bx(c, -3.3 + 0.2 * i, -3.1 + 0.2 * i, -0.85, 0, 0, 0.325 * (i + 1), 'stone', bev=True, skip=(5,))
+        bx(c, -1.7, -0.7, -0.85, 0, 2.45, 2.6, 'stone', skip=(5,))
+        obox(c, (-3.3, -0.85, 1.05), (-1.7, -0.85, 3.2), 0.04, 0.04, 'metal')
+        obox(c, (-1.7, -0.85, 3.2), (-0.7, -0.85, 3.2), 0.04, 0.04, 'metal')
+    with on(c, 'F', 0, zs[1], W, D):
+        door_geo(c, -1.2, 1.0, 2.0, True, 'trim')
+        mwin(c, 1.2, 0.5, 0.9, 1.4)
+        if not row:
+            mwin(c, 2.7, 0.5, 0.8, 1.4)
+    with on(c, 'F', 0, 0, W, D):
+        for px in (1.0, 3.2):
+            bx(c, px - 0.08, px + 0.08, -1.7, -1.54, 0, 2.5, 'timber')
+        bx(c, 0.9, 3.3, -1.7, 0.0, 2.5, 2.62, 'wood_light', skip=(5,))
+        for k in range(6):
+            bx(c, 0.95 + 0.4 * k, 1.03 + 0.4 * k, -1.7, 0.0, 2.62, 2.68, 'wood_light', skip=(5,))
+        for k in range(5):
+            blob(c, 1.2 + 0.5 * k, -0.9, 2.82, 0.22, 'foliage')
+            blob(c, 1.3 + 0.5 * k, -0.9, 2.98, 0.1, 'flower_c')
+    m_belts(c, W, D, zs, row)
+    m_backsides(c, W, D, zs, fl, row)
+    rise = m_roof(c, W, D, zs[-1], 'x', row, hip=True)
+    col(c, W, D, zs[-1] + rise)
+
+
+def _m_f(c, row):
+    W, D, fl = 7, 6, [2.8, 2.7]
+    hw, hd = W / 2, D / 2
+    zs = a_shell(c, W, D, fl, ['wall', 'wall'], row, tim=[False, False], belt='trim')
+    z0 = zs[2]
+    z1 = z0 + 3.0
+    SK = 0.06 if row else 0.0
+    with on(c, 'F', 0, 0, W, D):
+        door_geo(c, 0, 1.3, 2.3, True, 'trim')
+        for u in (-2.2, 2.2):
+            mwin(c, u, 0.8, 0.95, 1.6, arch=True)
+    with on(c, 'F', 0, zs[1], W, D):
+        for u in (-2.2, 0.0, 2.2):
+            mwin(c, u, 0.5, 0.95, 1.5)
+        mbalcony(c, 0, 0.3, 1.2)
+    # open arched loggia on the top floor: slab, back wall, side walls, lintel band, three arches on slim piers
+    bx(c, -hw + SK, hw - SK, -hd, hd, z0, z0 + 0.2, 'trim', bev=True)
+    bx(c, -hw + SK, hw - SK, hd - 0.5, hd, z0 + 0.2, z1, 'wall', bev=True)
+    for s_ in (-1, 1):
+        bx(c, min(s_ * hw, s_ * (hw - 0.5)), max(s_ * hw, s_ * (hw - 0.5)), -hd, hd, z0 + 0.2, z1, 'wall', bev=True)
+    bx(c, -hw, hw, -hd, -hd + 0.5, z1 - 0.5, z1, 'wall', bev=True)
+    with on(c, 'F', 0, z0, W, D):
+        for u in (-1.9, 0.0, 1.9):
+            with at(c, (u, 0, 0.2)):
+                archframe(c, 0.8, 0.18, 1.4, -0.3, 0, 'trim', bev=True)
+        for u in (-0.95, 0.95):
+            bx(c, u - 0.1, u + 0.1, -0.3, 0, 0.2, 2.5, 'trim', skip=(5,))
+        bx(c, -hw, hw, -0.1, 0, z1 - z0 - 0.1, z1 - z0 + 0.12, 'trim', skip=(5,))
+    bx(c, -hw + 0.6, hw - 0.6, hd - 0.52, hd - 0.5, z0 + 0.3, z0 + 2.4, 'timber')
+    zs2 = zs + [z1]
+    m_belts(c, W, D, zs2, row)
+    m_backsides(c, W, D, zs[:3], fl, row)
+    rise = m_roof(c, W, D, z1, 'x', row, hip=True)
+    col(c, W, D, z1 + rise)
+
+
+def reg_med(name, fp, fn):
+    kit('med', name, 'house', fp, skirt=True)(lambda c: fn(c, False))
+    kit('med_rows', name + '_row', 'house', fp, skirt=True)(lambda c: fn(c, True))
+
+
+for _n, _fp, _fn in (('house_med_a', (6, 6), _m_a), ('house_med_b', (7, 6), _m_b), ('house_med_c', (7, 6), _m_c),
+                     ('house_med_d', (5, 6), _m_d), ('house_med_e', (7, 6), _m_e), ('house_med_f', (7, 6), _m_f)):
+    reg_med(_n, _fp, _fn)
+
+
+@kit('med_rows', 'house_cottage_row', 'house', (6, 5), skirt=True)
+def _m_cottage_row(c):
+    """Low cream cottage (about 1.5 floors) with a lean pergola porch."""
+    W, D, fl = 6, 5, [2.7, 2.1]
+    zs = a_shell(c, W, D, fl, ['wall', 'wall'], True, tim=[False, False], belt='trim')
+    with on(c, 'F', 0, 0, W, D):
+        door_geo(c, 1.3, 1.1, 2.1, True, 'trim')
+        mwin(c, -1.6, 0.8, 0.9, 1.4)
+        bx(c, -2.9, -0.3, -1.3, 0.0, 2.4, 2.5, 'wood_light', skip=(5,))
+        for px in (-2.8, -0.4):
+            bx(c, px - 0.07, px + 0.07, -1.3, -1.16, 0, 2.4, 'timber')
+        for k in range(4):
+            blob(c, -2.5 + 0.6 * k, -0.7, 2.62, 0.2, 'foliage')
+    with on(c, 'F', 0, zs[1], W, D):
+        for u in (-1.5, 0.0, 1.5):
+            mwin(c, u, 0.4, 0.8, 1.2)
+    m_belts(c, W, D, zs, True)
+    m_backsides(c, W, D, zs, fl, True)
+    rise = m_roof(c, W, D, zs[-1], 'x', True)
+    col(c, W, D, zs[-1] + rise)
+
+
+@kit('med_rows', 'house_arch_row', 'house', (5, 6), skirt=True)
+def _m_arch_row(c):
+    """Narrow stucco row house: arched stone doorway, small stoop, arched windows above."""
+    W, D, fl = 5, 6, [2.9, 2.7, 2.5]
+    zs = a_shell(c, W, D, fl, ['wall'] * 3, True, tim=[False] * 3, belt='trim')
+    with on(c, 'F', 0, 0, W, D):
+        door_geo(c, 0, 1.3, 2.4, True, 'stone')
+        for k in range(3):
+            bx(c, -0.95, 0.95, -0.3 * (k + 1), -0.3 * k, -0.6, -0.15 * (k + 1), 'stone', bev=True, skip=(5,))
+        for u in (-1.6, 1.6):
+            mwin(c, u, 0.8, 0.8, 1.5, arch=True)
+    for i in (1, 2):
+        with on(c, 'F', 0, zs[i], W, D):
+            for u in (-1.3, 1.3):
+                mwin(c, u, 0.5, 0.85, 1.5, arch=(i == 2))
+    with on(c, 'F', 0, zs[1], W, D):
+        mbalcony(c, 0, 0.3, 1.6)
+    m_belts(c, W, D, zs, True)
+    m_backsides(c, W, D, zs, fl, True)
+    rise = m_roof(c, W, D, zs[-1], 'y', True)
+    col(c, W, D, zs[-1] + rise)
+
+
+@kit('med', 'house_corner_g', 'house', (8, 8), skirt=True)
+def _m_corner(c):
+    """L-shaped corner house, two decorated facades, rounded corner balcony, three colliders."""
+    fl = [2.9, 2.8, 2.7]
+    zs = [0.0, 2.9, 5.7, 8.4]
+    zb = zs[3]
+    bx(c, -3.08, 3.68, -3.08, 0.68, -1.6, 0.0, 'stone', bev=True)
+    bx(c, -3.08, 0.68, 0.52, 3.68, -1.6, 0.0, 'stone', bev=True)
+    for i in range(3):
+        bx(c, -3.0, 3.6, -3.0, 0.6, zs[i], zs[i + 1], 'wall', bev=True)
+        bx(c, -3.0, 0.6, 0.5, 3.6, zs[i], zs[i + 1], 'wall', bev=True)
+    for (ox, oy), rot, wl, du in (((0.3, -3.0), 0, [[-1.4, 0.4], [-1.4, 0.4, 2.2], [-1.0, 1.0]], 2.1),
+                                  ((-3.0, 0.3), -90, [[-0.4, 1.3], [-2.0, 0.4], [-1.0, 1.0]], -2.2)):
+        for i in range(3):
+            with at(c, (ox, oy, zs[i]), rot):
+                for u in wl[i]:
+                    mwin(c, u, 0.55 if i else 0.8, 0.9, 1.5, arch=(i == 0), lintel=True)
+                bx(c, -3.3, 3.3, -0.08, 0, fl[i] - 0.08 + 0.0, fl[i] + 0.08, 'trim', skip=(5,))
+        with at(c, (ox, oy, 0), rot):
+            door_geo(c, du, 1.2, 2.3, True, 'trim')
+        with at(c, (ox, oy, zs[1]), rot):
+            if rot == 0:
+                mbalcony(c, wl[1][1], 0.4, 1.3)
+    for ox, oy, rot in ((3.6, -1.2, 90), (-1.2, 3.6, 180), (2.1, 0.6, 180), (0.6, 2.1, 90)):
+        for i in range(3):
+            with at(c, (ox, oy, zs[i]), rot):
+                mwin(c, 0, 0.7, 0.9, 1.4, shut=False, lintel=False, slats=False)
+    z1 = zs[1]                                                             # rounded corner balcony
+    cyl(c, -3.0, -3.0, z1 - 0.05, z1 + 0.05, 1.05, 'metal', 10)
+    for k in range(7):
+        a = pi + k * (pi / 2) / 6
+        bx(c, -3.0 + 0.98 * cos(a) - 0.012, -3.0 + 0.98 * cos(a) + 0.012, -3.0 + 0.98 * sin(a) - 0.012, -3.0 + 0.98 * sin(a) + 0.012, z1 + 0.05, z1 + 1.0, 'metal')
+    for k in range(6):
+        a0, a1 = pi + k * (pi / 2) / 6, pi + (k + 1) * (pi / 2) / 6
+        obox(c, (-3.0 + 0.98 * cos(a0), -3.0 + 0.98 * sin(a0), z1 + 1.0), (-3.0 + 0.98 * cos(a1), -3.0 + 0.98 * sin(a1), z1 + 1.0), 0.03, 0.03, 'metal')
+    lemon_pot(c, -3.5, -3.5, z1 + 0.05, 0.6)
+    for z in zs[1:3]:
+        bx(c, -3.1, 3.7, -3.12, -3.0, z - 0.08, z + 0.08, 'trim', skip=(5,))
+    gable(c, -3.0, 3.6, -3.0, 0.6, zb, 1.8 * TAN20, 'x', 0.4, 0.3, 'roof', 'wall', 'trim', True, 'roof')
+    gable(c, -3.0, 0.6, -1.2 + 0.3, 3.6, zb, 1.8 * TAN20, 'y', 0.4, 0.3, 'roof', 'wall', 'trim', True, 'roof')
+    H = zb + 1.8 * TAN20
+    col(c, 6.6, 3.6, H, cx=0.3, cy=-1.2)
+    col(c, 3.6, 3.0, H, cx=-1.2, cy=2.1)
+    col(c, 2.1, 2.1, zs[1] + 0.2, cx=-3.0, cy=-3.0)
+
+
+@kit('med', 'house_passage_h', 'house', (8, 6), skirt=True)
+def _m_passage(c):
+    """Pastel house over a walk-through arched passage (2.4 x 2.6), bougainvillea over the arch."""
+    hw, hd, zg = 4.0, 3.0, 3.0
+    for a, b in ((-hw, -1.2), (1.2, hw)):
+        bx(c, a, b, -hd, hd, 0, zg, 'wall', bev=True)
+        bx(c, a - (0.08 if a < 0 else 0.0), b + (0.0 if a < 0 else 0.08), -hd - 0.08, hd + 0.08, -1.6, 0.0, 'stone', bev=True)
+    poly(c, arcpts(1.2, 0, 1.4, pi, 0, 8) + [(1.2, zg), (-1.2, zg)], -hd, hd, 'wall')
+    bx(c, -1.2, 1.2, -hd, hd, -0.05, 0.03, 'stone')
+    for y, rot in ((-hd, 0), (hd, 180)):
+        with at(c, (0, y, 0), rot):
+            archframe(c, 1.2, 0.28, 1.4, -0.16, 0, 'trim', bev=True)
+    with at(c, (0, -hd - 0.1, 0)):
+        bougain_arch(c, 1.35, 1.4)
+    fl = [2.8, 2.6]
+    zs = [zg, zg + 2.8, zg + 5.4]
+    for i in range(2):
+        bx(c, -hw, hw, -hd, hd, zs[i], zs[i + 1], 'wall', bev=True)
+    for face, wd in (('F', 8), ('B', 8), ('L', 6), ('R', 6)):
+        with on(c, face, 0, 0, 8, 6):
+            if face == 'F':
+                door_geo(c, -2.9, 1.2, 2.2, True, 'trim')
+                mwin(c, 2.8, 0.8, 1.0, 1.5, arch=True)
+            elif face == 'B':
+                mwin(c, -2.8, 0.8, 0.9, 1.4, shut=False, lintel=False, slats=False)
+                mwin(c, 2.8, 0.8, 0.9, 1.4, shut=False, lintel=False, slats=False)
+            else:
+                mwin(c, 0, 0.8, 0.9, 1.4, shut=False, lintel=False, slats=False)
+        for i in range(2):
+            with on(c, face, 0, zs[i], 8, 6):
+                if face == 'F':
+                    for u in (-2.6, 0.0, 2.6):
+                        mwin(c, u, 0.6, 0.95, 1.5)
+                else:
+                    for u in ((-2.2, 2.2) if face == 'B' else (0.0,)):
+                        mwin(c, u, 0.6, 0.9, 1.4, shut=False, lintel=False, slats=False)
+    with on(c, 'F', 0, zs[1], 8, 6):
+        mbalcony(c, 0, 0.35, 2.4)
+    with on(c, 'F', 0, 0, 8, 6):
+        for z in zs:
+            bx(c, -hw, hw, -0.08, 0, z - 0.08, z + 0.08, 'trim', skip=(5,))
+        mcornice(c, 8, zs[-1], 0.0, 0.3)
+    rise = hd * TAN20
+    gable(c, -hw, hw, -hd, hd, zs[-1], rise, 'x', 0.4, 0.3, 'roof', 'wall', 'trim', True, 'roof')
+    H = zs[-1] + rise
+    col(c, 2.8, 6.0, H, cx=-2.6)
+    col(c, 2.8, 6.0, H, cx=2.6)
+    col(c, 2.4, 6.4, H - 2.6, cy=-0.2, z0=2.6)
+
+
+@kit('med', 'church_dome', 'landmark', (7, 9))
+def _church(c):
+    """Church with a majolica-tiled dome and a bell tower beside it (~16 m)."""
+    bx(c, -3.5, 0.9, -4.5, 2.5, 0, 7.5, 'wall', bev=True)
+    with at(c, (-1.3, -4.5, 0)):
+        door_geo(c, 0, 1.6, 3.0, True, 'trim')
+        bx(c, -2.2, 2.2, -0.15, 0, 5.4, 5.55, 'trim', skip=(5,))
+        poly(c, circle(0.55, 0, 6.3, 12), -0.1, 0.0, 'glass_glow')
+        for u in (-1.5, 1.5):
+            mwin(c, u, 1.4, 0.7, 1.8, arch=True, shut=False)
+    gable(c, -3.5, 0.9, -4.5, 2.5, 7.5, 2.2 * 0.5, 'y', 0.3, 0.3, 'roof', 'wall', 'trim', True, 'roof')
+    cyl(c, -1.3, 0.0, 7.6, 9.8, 1.7, 'wall', 8, bev=True)                   # drum
+    for k in range(4):
+        a = k * pi / 2 + pi / 4
+        with at(c, (-1.3 + 1.66 * cos(a), 0.0 + 1.66 * sin(a), 8.0), math.degrees(a) + 90):
+            mwin(c, 0, 0, 0.6, 1.4, arch=True, shut=False, lit=True)
+    sphere(c, -1.3, 0.0, 9.8, 1.85, 1.85, 1.7, 'majolica', seg=8, rings=4)   # majolica-tiled dome
+    for k in range(8):
+        a = k * pi / 4
+        blob(c, -1.3 + 1.2 * cos(a), 0.0 + 1.2 * sin(a), 10.9, 0.12, 'lemon')
+    cyl(c, -1.3, 0.0, 11.4, 12.4, 0.45, 'wall', 8)
+    sphere(c, -1.3, 0.0, 12.4, 0.55, 0.55, 0.5, 'majolica', seg=6, rings=3)
+    obox(c, (-1.3, 0, 12.9), (-1.3, 0, 13.7), 0.08, 0.08, 'gilt')
+    obox(c, (-1.55, 0, 13.4), (-1.05, 0, 13.4), 0.08, 0.08, 'gilt')
+    bx(c, 1.0, 3.5, -3.0, -0.5, 0, 13.0, 'wall', bev=True)                   # bell tower
+    for z in (4.0, 9.6, 13.0):
+        bx(c, 0.9, 3.6, -3.1, -0.4, z - 0.1, z + 0.1, 'trim')
+    for px, py, rot in ((2.25, -3.0, 0), (2.25, -0.5, 180), (1.0, -1.75, -90), (3.5, -1.75, 90)):   # belfry openings
+        with at(c, (px, py, 10.0), rot):
+            mwin(c, 0, 0, 1.0, 2.4, arch=True, shut=False)
+    with at(c, (2.25, -3.0, 0)):
+        mwin(c, 0, 5.5, 0.6, 1.4, arch=True, shut=False)
+    sphere(c, 2.25, -1.75, 13.0, 1.6, 1.6, 1.4, 'majolica', seg=8, rings=4)
+    obox(c, (2.25, -1.75, 14.3), (2.25, -1.75, 15.9), 0.09, 0.09, 'gilt')
+    obox(c, (1.9, -1.75, 15.4), (2.6, -1.75, 15.4), 0.09, 0.09, 'gilt')
+    col(c, 4.4, 7.0, 8.6, cx=-1.3, cy=-1.0)
+    col(c, 2.5, 2.5, 14.0, cx=2.25, cy=-1.75)
+
+
+@kit('med', 'lookout_pergola', 'landmark', (6, 4))
+def _lookout(c):
+    c.extras['facing_exempt'] = 1                                          # open structure: no door/glass
+    bx(c, -3.0, 3.0, -2.0, 2.0, 0, 0.45, 'stone', bev=True)
+    for a, b, d, e in ((-3.0, 3.0, 1.75, 2.0), (-3.0, -2.75, -2.0, 2.0), (2.75, 3.0, -2.0, 2.0)):
+        bx(c, a, b, d, e, 0.45, 1.45, 'wall')
+        bx(c, a - 0.05, b + 0.05, d - 0.05, e + 0.05, 1.45, 1.57, 'trim')
+        col(c, b - a + 0.1, e - d + 0.1, 1.57, cx=(a + b) / 2, cy=(d + e) / 2)
+    for px in (-2.3, 2.3):
+        for py in (-1.3, 1.1):
+            bx(c, px - 0.1, px + 0.1, py - 0.1, py + 0.1, 0.45, 2.9, 'timber')
+            col(c, 0.2, 0.2, 2.9, cx=px, cy=py)
+    for py in (-1.3, 1.1):
+        bx(c, -2.5, 2.5, py - 0.1, py + 0.1, 2.9, 3.05, 'wood_light')
+    for i in range(9):
+        x = -2.4 + 0.6 * i
+        bx(c, x - 0.05, x + 0.05, -1.4, 1.2, 3.05, 3.12, 'wood_light')
+    for i in range(10):
+        blob(c, -2.4 + 0.5 * i, -1.3 + 0.5 * (i % 3), 3.28, 0.2, 'foliage')
+        blob(c, -2.3 + 0.5 * i, -1.2 + 0.4 * (i % 3), 3.42, 0.1, 'flower_a')
+    bx(c, -1.0, 1.0, 1.0, 1.4, 0.45, 0.95, 'stone', bev=True)
+    col(c, 2.0, 0.4, 0.95, cy=1.2, z0=0.0)
+
+
+@kit('med', 'entrance_med', 'entrance', (11, 8), skirt=True)
+def _entrance_med(c):
+    """Grand three-floor palazzo: arched ground floor, plaque, balcony with lemon pots, shutters,
+    terracotta hip roof, corner cupola with a majolica dome, wide steps."""
+    hw, hd = 5.5, 4.0
+    zs = [0.0, 4.0, 7.0, 9.8]
+    zb = zs[3]
+    lite = c.lod >= 1
+    bx(c, -hw - 0.1, hw + 0.1, -hd - 0.1, hd + 0.1, -1.6, -0.6, 'stone', bev=True)
+    bx(c, -hw, hw, -hd, hd, -0.6, 0.0, 'stone', bev=True)
+    for k in range(3):
+        bx(c, -3.0, 3.0, -hd - 0.4 * (k + 1), -hd - 0.4 * k, -0.6, -0.2 * (k + 1), 'stone', bev=True, skip=(5,))
+    for i in range(3):
+        bx(c, -hw, hw, -hd, hd, zs[i], zs[i + 1], 'wall', bev=True)
+    with at(c, (0, -hd, 0)):                                                # ---- ground-floor arcade
+        archframe(c, 0.9, 0.25, 1.9, -0.2, 0, 'trim', bev=True)
+        bx(c, -1.15, 1.15, -0.3, 0, 0, 0.1, 'stone', skip=(5,))
+        for s in (-1, 1):
+            with at(c, (s * 3.3, 0, 0)):
+                bx(c, -1.4, 1.4, -0.1, 0, 0, 0.9, 'trim', skip=(5,))
+                poly(c, [(-1.3, 0.9), (1.3, 0.9)] + arcpts(1.3, 0, 2.3, 0, pi, 8), -0.06, 0, 'glass_glow')
+                bx(c, -0.02, 0.02, -0.08, 0, 0.9, 3.6, 'trim', skip=(5,))
+                bx(c, -1.3, 1.3, -0.08, 0, 2.0, 2.06, 'trim', skip=(5,))
+                archframe(c, 1.3, 0.2, 2.3, -0.15, 0, 'trim', bev=True)
+            bx(c, s * 1.55 - 0.25, s * 1.55 + 0.25, -0.28, 0, 0, 3.7, 'trim', skip=(5,))
+            bx(c, s * 1.55 - 0.32, s * 1.55 + 0.32, -0.32, 0, 3.55, 3.7, 'trim', skip=(5,))
+            bx(c, min(s * 4.85, s * 5.5), max(s * 4.85, s * 5.5), -0.25, 0, 0, 3.7, 'trim', skip=(5,))
+        with special(c, 'Sign'):                                            # plaque 3.2 x 0.7 above the central arch
+            bx(c, -1.6, 1.6, -0.34, -0.26, 3.2, 3.9, 'sign')
+        for x0, x1, z0, z1 in ((-1.7, -1.6, 3.15, 3.95), (1.6, 1.7, 3.15, 3.95), (-1.7, 1.7, 3.9, 3.95), (-1.7, 1.7, 3.15, 3.2)):
+            bx(c, x0, x1, -0.36, -0.24, z0, z1, 'gilt')
+        mcornice(c, 11, 4.0, 0.12, 0.45)
+        with special(c, 'Door'):                                            # arched double door 1.8 x 2.8, centred
+            poly(c, [(-0.9, 0.0), (0.9, 0.0)] + arcpts(0.9, 0, 1.9, 0, pi, 8), -0.12, -0.04, 'door')
+            bx(c, -0.02, 0.02, -0.14, -0.04, 0.0, 2.8, 'timber')
+            for s in (-1, 1):
+                x0, x1 = (0.1, 0.8) if s > 0 else (-0.8, -0.1)
+                bx(c, x0, x1, -0.14, -0.12, 0.3, 1.4, 'wood_light')
+                bx(c, x0, x1, -0.14, -0.12, 1.6, 2.0, 'glass_glow')
+                bx(c, s * 0.14 - 0.02, s * 0.14 + 0.02, -0.17, -0.12, 0.95, 1.4, 'gilt')
+        for s in (-1, 1):
+            with at(c, (s * 5.15, -0.28, 0)):
+                with at(c, (0, 0, 1.9)):
+                    ornate_lantern_geo(c)
+    c.empties.append(('DoorMarker', (0.0, -hd - 0.12 - 2.6, 0.0)))
+    with at(c, (0, -hd, zs[1])):                                            # ---- balcony over the door
+        mbalcony(c, 0, 0.0, 3.4, d=1.1, pots=False)
+        for s in (-1, 1):
+            lemon_pot(c, s * 1.3, -0.75, 0.07, 0.9)
+        poly(c, [(-0.55, 0), (0.55, 0)] + arcpts(0.55, 0, 1.6, 0, pi, 6), -0.05, 0, 'glass_glow')
+        archframe(c, 0.55, 0.12, 1.6, -0.1, 0, 'trim')
+        for u in (-4.0, -2.0, 2.0, 4.0):
+            mwin(c, u, 0.3, 1.0, 1.9, shut=True)
+    with at(c, (0, -hd, zs[2])):
+        for u in (-4.0, -2.0, 0.0, 2.0, 4.0):
+            mwin(c, u, 0.3, 0.95, 1.5, shut=True)
+    with on(c, 'F', 0, 0, 11, 8):
+        for z in zs[1:3]:
+            bx(c, -hw, hw, -0.1, 0, z - 0.1, z + 0.1, 'trim', skip=(5,))
+        mcornice(c, 11, zb, 0.12, 0.45)
+    for face, wd in (('B', 11), ('L', 8), ('R', 8)):                        # finished back and sides
+        for i in range(3):
+            with on(c, face, 0, zs[i], 11, 8):
+                for u in ([-3.5, 0.0, 3.5] if wd > 9 else [-2.2, 2.2]):
+                    mwin(c, u, 0.8 if i == 0 else 0.5, 0.95, 1.6 if i == 0 else 1.5, shut=not lite, slats=False)
+        with on(c, face, 0, 0, 11, 8):
+            mcornice(c, wd, zb, 0.0, 0.3)
+    rise = (min(hw, hd) + 0.5) * TAN20
+    khip(c, -hw, hw, -hd, hd, zb, rise, 0.5, up=0.0)
+    bx(c, -4.9, -3.7, -3.7, -2.5, zb - 0.1, zb + 1.2, 'wall', bev=True)     # corner cupola
+    for k in range(4):
+        a = k * pi / 2
+        with at(c, (-4.3 + 0.6 * cos(a), -3.1 + 0.6 * sin(a), zb + 0.2), math.degrees(a) - 90):
+            mwin(c, 0, 0, 0.4, 0.8, arch=True, shut=False, lit=(k == 3))
+    sphere(c, -4.3, -3.1, zb + 1.2, 0.8, 0.8, 0.7, 'majolica', seg=8, rings=4)
+    blob(c, -4.3, -3.1, zb + 1.95, 0.1, 'gilt')
+    col(c, 11.0, 8.0, zb + rise)
+
+
+# =====================================================================
+# ASSEMBLY DEMO (mediterranean): a 4 m lane descending to the harbour in terraces joined by stairs
+# =====================================================================
+def build_demo_med(x0, y0):
+    coll = make_collection('DEMO_MED')
+    kits = ('shared', 'med_props', 'med', 'med_rows')
+    by = {r['spec']['name']: r['root'] for r in BUILT if r['spec']['kit'] in kits}
+    FP = {r['spec']['name']: r['spec']['fp'] for r in BUILT}
+    gm, sm, lm, wm = (demo_mat('demo_m_ground', '#8a9a5b'), demo_mat('demo_m_rock', '#9c8f80'),
+                      demo_mat('demo_m_lane', '#b5a48e'), demo_mat('demo_m_sea', '#2f78b8'))
+    RISE, RUN, TL, OFFS = 1.8, 3.5, 13.0, 2.0                  # lane = 4 m between the facades
+    xs = [k * (TL + RUN) for k in range(4)]
+    zt = [5.4 - RISE * k for k in range(4)]
+
+    def put(name, x, y, z, rot=0.0):
+        if name in by:
+            clone_root(by[name], (x0 + x, y0 + y, z), rot, coll)
+
+    for k in range(4):
+        xa, xb = (xs[k] - 10.0) if k == 0 else xs[k], xs[k] + TL
+        yy = 24.0 if k == 0 else 11.0
+        z = zt[k]
+        quad3('m_top%d' % k, [(x0 + xa, y0 - yy, z), (x0 + xb, y0 - yy, z), (x0 + xb, y0 + yy, z), (x0 + xa, y0 + yy, z)], gm, coll)
+        quad3('m_face%d' % k, [(x0 + xb, y0 - yy, z - 7), (x0 + xb, y0 + yy, z - 7), (x0 + xb, y0 + yy, z), (x0 + xb, y0 - yy, z)], sm, coll)
+        quad3('m_lane%d' % k, [(x0 + xa, y0 - 2.0, z + 0.02), (x0 + xb, y0 - 2.0, z + 0.02), (x0 + xb, y0 + 2.0, z + 0.02), (x0 + xa, y0 + 2.0, z + 0.02)], lm, coll)
+        if k < 3:
+            xt, xl = xs[k] + TL, xs[k] + TL + RUN
+            for ya, yb in ((1.6, 11.0), (-11.0, -1.6)):
+                quad3('m_bank%d_%s' % (k, ya), [(x0 + xt, y0 + ya, zt[k]), (x0 + xl, y0 + ya, zt[k + 1]),
+                                                (x0 + xl, y0 + yb, zt[k + 1]), (x0 + xt, y0 + yb, zt[k])], gm, coll)
+            put('med_stairs_m', xl, 0.0, zt[k + 1], pi / 2)       # low end at the lower terrace, climbs toward -X
+            for sgn in (-1, 1):
+                put('lemon_tree_pot', xl - 0.3, sgn * 1.9, zt[k + 1])
+                put('amphora_big', xt + 0.3, sgn * 1.9, zt[k])
+            put('bougainvillea_panel', xt + 1.7, 1.0, zt[k] - 1.0, pi / 2)
+    xe = xs[3] + TL
+    quad3('m_sea', [(x0 + xe, y0 - 50, -0.5), (x0 + xe + 70, y0 - 50, -0.5), (x0 + xe + 70, y0 + 50, -0.5), (x0 + xe, y0 + 50, -0.5)], wm, coll)
+    quad3('m_below', [(x0 - 20, y0 - 50, -7), (x0 + xe, y0 - 50, -7), (x0 + xe, y0 + 50, -7), (x0 - 20, y0 + 50, -7)], gm, coll)
+    put('entrance_med', -5.2, 0.0, zt[0] + 0.6, pi / 2)          # library at the top
+    rows = [(['house_med_a_row', 'house_med_b_row'], ['house_med_d_row', 'house_med_c_row']),
+            (['house_med_f_row', 'house_arch_row'], ['house_med_e_row', 'house_cottage_row']),
+            (['house_med_c_row', 'house_med_d_row'], ['house_med_b_row', 'house_med_a_row']),
+            (['house_cottage_row', 'house_med_e_row'], ['house_med_f_row', 'house_arch_row'])]
+    for k, (left, right) in enumerate(rows):
+        for side, names in ((1, left), (-1, right)):
+            x = xs[k] + 0.4
+            for n_, nm in enumerate(names):
+                w, d = FP.get(nm, (6, 6))
+                cx = x + w / 2
+                rot = 0.0 if side > 0 else pi
+                put(nm, cx, side * (OFFS + d / 2), zt[k], rot)
+                fy = side * OFFS
+                put('lemon_tree_pot', cx + w / 2 - 0.8, fy - side * 0.6, zt[k], rot)
+                put('flower_pot_big', cx - w / 2 + 0.7, fy - side * 0.5, zt[k], rot)
+                if n_ == 0:
+                    put('hanging_sign_iron', cx - 1.4, fy, zt[k] + 2.5, rot)
+                else:
+                    put('wall_lantern_ornate', cx + 1.0, fy, zt[k] + 2.2, rot)
+                x += w
+        put('bunting_string', xs[k] + 6.5, 0.0, zt[k] + 4.2, pi / 2)         # across the lane
+        put('bunting_string', xs[k] + 10.0, 0.0, zt[k] + 3.6, pi / 2)
+    # viewpoint with a stone parapet on the second terrace, dome tower behind the houses
+    for i in range(5):
+        put('parapet_wall_section', xs[1] + 2.0 + 2.0 * i, -10.4, zt[1])
+    put('bench_stone', xs[1] + 6.0, -9.2, zt[1], 0.0)
+    put('lemon_tree_pot', xs[1] + 3.0, -9.3, zt[1])
+    put('cafe_table_umbrella', xs[1] + 9.0, -8.6, zt[1])
+    put('church_dome', xs[0] + 6.0, 16.0, zt[0], 0.0)
+    put('lookout_pergola', xs[2] + 6.0, 9.5, zt[2], pi)
+    # harbour plaza at the bottom: stands, cafe tables, quay, boats, pines
+    for i, yy in enumerate((-6.0, 6.0)):
+        put('fruit_stand', xe - 4.0, yy, zt[3], pi / 2)
+    for i, yy in enumerate((-3.0, 0.5, 3.5)):
+        put('cafe_table_umbrella', xe - 7.5, yy, zt[3])
+    put('lamp_post_med', xe - 1.0, -4.0, zt[3])
+    put('lamp_post_med', xe - 1.0, 4.0, zt[3])
+    for yq in range(-8, 9, 2):
+        put('quay_wall_section', xe, yq + 1.0, -0.9, pi / 2)
+        if yq % 4 == 0:
+            put('flower_pot_big', xe - 0.9, yq + 1.0, zt[3])
+    put('gozzo_a', xe + 4.0, -4.0, -0.5, pi / 2)
+    put('gozzo_b', xe + 5.0, 1.5, -0.5, pi / 2 + 0.2)
+    put('gozzo_c', xe + 3.5, 6.0, -0.5, pi / 2 - 0.1)
+    put('sea_stack', xe + 22.0, -12.0, -0.5)
+    put('cliff_chunk_a', xe + 3.0, -22.0, -0.2)
+    put('cliff_chunk_b', xe + 8.0, 20.0, -0.2)
+    put('cypress_tall', xs[0] + 3.0, -12.0, zt[0])
+    put('cypress_tall', xs[1] + 11.0, 11.5, zt[1])
+    put('cypress_tall', xs[2] + 2.0, -11.0, zt[2])
+    put('umbrella_pine', xs[1] + 4.0, 9.8, zt[1])
+    put('umbrella_pine', xs[3] + 4.0, -9.0, zt[3])
+    put('olive_tree', xs[2] + 11.0, -10.0, zt[2])
+    put('agave_cluster', xs[2] + 8.0, 11.0, zt[2])
+    put('bougainvillea_bush', xs[3] + 2.0, 10.0, zt[3])
+    return coll
+
+
+# =====================================================================
 # PREVIEW GRID (never exported: roots are reset to the origin before export)
 # =====================================================================
-KITS = ('shared', 'german', 'german_rows', 'asia_props', 'asia', 'asia_rows')
+KITS = ('shared',) + tuple(k for ks in STAGE_KITS.values() for k in ks)
 TILEABLE = {   # name: (glTF axis index, nominal length); ends must be flush at +-length/2
     'hedge_section': (0, 2.0), 'stone_wall_section': (0, 2.0), 'iron_railing_section': (0, 2.0),
     'fence_section': (0, 2.0), 'quay_wall_section': (0, 2.0), 'pier_section': (2, 2.0),
     'retaining_wall_section': (0, 2.0), 'retaining_wall_tall': (0, 2.0), 'stone_wall_low': (0, 2.0),
-    'balustrade_section': (0, 2.0), 'fence_slats': (0, 2.0), 'fence_bamboo': (0, 2.0), 'wire_span_10m': (0, 10.0)}
-NO_COLLIDER_OK = ('grass_tuft', 'bridge_flat', 'fern_cluster')
+    'balustrade_section': (0, 2.0), 'fence_slats': (0, 2.0), 'fence_bamboo': (0, 2.0), 'wire_span_10m': (0, 10.0),
+    'terrace_wall_section': (0, 2.0), 'terrace_wall_tall': (0, 2.0), 'parapet_wall_section': (0, 2.0),
+    'garden_wall_low': (0, 2.0), 'picket_fence_section': (0, 2.0), 'bunting_string': (0, 4.0)}
+LOW_PLANT_H = 0.7          # decorative plants lower than this need no collider
+SINK_OK = 0.25             # roles 'plant' and 'rock' may sink this far below the ground
 
 
 def make_label(text, pos, coll, size=0.6):
@@ -2974,7 +4111,7 @@ def export_kit(kitname, path):
     if not roots:
         return None
     saved = {r: (r.location.copy(), r.rotation_euler.copy()) for r in roots}
-    set_palette('asia' if kitname.startswith('asia') else 'german')   # default colours of this kit
+    set_palette(KIT_PALETTE.get(kitname, 'german'))                   # default colours of this kit
     for r in roots:
         r.location, r.rotation_euler = (0, 0, 0), (0, 0, 0)       # preview layout must not leak
     bpy.context.view_layer.update()
@@ -2997,7 +4134,7 @@ def export_kit(kitname, path):
     try:
         bpy.ops.export_scene.gltf(**kw)
     finally:
-        set_palette('asia' if STAGE == 'asia' else 'german')
+        set_palette(STAGE_PALETTE.get(STAGE, 'german'))
         for r, (loc, rot) in saved.items():
             r.location, r.rotation_euler = loc, rot
         bpy.context.view_layer.update()
@@ -3047,9 +4184,9 @@ def report(js_by_kit, paths):
         if bad:
             problems.append('UNKNOWN MATERIALS %s' % bad)
         name = spec['name']
-        if name.startswith('rock_'):                       # rocks may sink up to 0.25 m
-            if lo[1] < -0.25 - 1e-3 or lo[1] > 0.03:
-                problems.append('NOT GROUNDED (rock min Y %.3f, allowed -0.25..0.03)' % lo[1])
+        if spec['role'] in ('plant', 'rock'):              # low plants and rocks may sink up to SINK_OK
+            if lo[1] < -SINK_OK - 1e-3 or lo[1] > 0.03:
+                problems.append('NOT GROUNDED (%s min Y %.3f, allowed %.2f..0.03)' % (spec['role'], lo[1], -SINK_OK))
         elif spec.get('skirt'):                            # slope skirt: min Y must be -1.6
             if abs(lo[1] + 1.6) > 0.05:
                 problems.append('SKIRT min Y %.3f != -1.6' % lo[1])
@@ -3069,9 +4206,9 @@ def report(js_by_kit, paths):
                 root['rise'], root['run'], root['width'], root['steps'], '-Z' if zc < 0 else '+Z', zc))
             if zc >= 0:
                 problems.append('STAIRS do not climb toward -Z')
-        if spec['role'] in ('house', 'entrance', 'landmark'):
+        if spec['role'] in ('house', 'entrance', 'landmark') and not root.get('facing_exempt'):
             if not front:
-                problems.append('NO DOOR/GLASS to verify facing')
+                problems.append('NO DOOR/GLASS to verify facing (open structures must set extras facing_exempt = 1)')
             elif sum(p[2] for p in front) / len(front) < 0.0:
                 problems.append('FRONT NOT +Z (door centroid z=%.2f, must be > 0)' % (sum(p[2] for p in front) / len(front)))
         if spec['role'] != 'pier' and not spec['attach'] and spec['name'] not in ('grass_tuft', 'bridge_flat') and not cols:
@@ -3079,7 +4216,7 @@ def report(js_by_kit, paths):
         for e in cols:
             if any(abs(a) > 1e-6 for a in e.rotation_euler):
                 problems.append('COLLIDER ROTATED')
-        if spec['kit'] in ('german_rows', 'asia_rows'):    # terrace contract
+        if spec['kit'].endswith('_rows'):                  # terrace contract
             if abs((hi[0] - lo[0]) - spec['fp'][0]) > 0.01:
                 problems.append('ROW WIDTH %.3f != footprint %.3f' % (hi[0] - lo[0], spec['fp'][0]))
             if len(cols) != 1 or abs(cols[0].scale.x - spec['fp'][0]) > 1e-3 or abs(cols[0].scale.y - spec['fp'][1]) > 1e-3:
@@ -3140,28 +4277,25 @@ def report(js_by_kit, paths):
 # MAIN
 # =====================================================================
 def main():
-    if STAGE not in ('german', 'japan', 'mediterranean', 'all'):
-        raise ValueError("STAGE must be 'german', 'japan', 'mediterranean' or 'all'")
+    if STAGE not in ALLOWED_STAGES:
+        raise ValueError('STAGE must be one of %s (got %r)' % (list(ALLOWED_STAGES), STAGE))
     cleanup()
     make_materials()
     for k in KITS:
         make_collection('KIT_' + k)
-    build_german = STAGE in ('german', 'all')
-    build_asia = STAGE in ('asia', 'all')
-    if not (build_german or build_asia):
+    stages = list(STAGE_KITS) if STAGE == 'all' else ([STAGE] if STAGE in STAGE_KITS else [])
+    if not stages:
         print('STAGE %s is not built yet: only the shared kit is produced.' % STAGE)
-    wanted = {'shared'} | ({'german', 'german_rows'} if build_german else set()) | \
-        ({'asia_props', 'asia', 'asia_rows'} if build_asia else set())
-    set_palette('asia' if STAGE == 'asia' else 'german')
+    wanted = {'shared'} | {k for st in stages for k in STAGE_KITS[st]}
+    set_palette(STAGE_PALETTE.get(STAGE, 'german'))
     for spec in BUILDERS:
         if spec['kit'] in wanted:
             build_one(spec)
     max_x = layout_preview() if PREVIEW else 0.0
     if ASSEMBLY_DEMO:
-        if build_german:
-            build_demo(max_x + 40.0, 0.0)
-        if build_asia:
-            build_demo_asia(max_x + 40.0, 120.0 if build_german else 0.0)
+        demos = {'german': build_demo, 'asia': build_demo_asia, 'mediterranean': build_demo_med}
+        for i, st in enumerate(stages):
+            demos[st](max_x + 40.0, 120.0 * i)
     paths, js_by_kit = {}, {}
     for kitname in KITS:
         if any(r['spec']['kit'] == kitname for r in BUILT):
