@@ -200,3 +200,23 @@ Tests: `npx vitest run` (the Asia layout must pass the town validator and the te
 **Sea polish.** A foam wake trails the boat, spray rises at the bow at speed, sun glitter twinkles on the water and swings with the camera, eight distant birds circle above the islands (they stop while the smoothed frame time is above `SEA_FX.birdsMaxFrameMs`), compass entries slide and fade instead of popping, and when every dock is farther than `SEA_FX.compassArrowFarM` an arrow under the compass points at the nearest one. Each effect has a switch in `SEA_FX` in `config.ts`; spray, glitter and birds follow prefers-reduced-motion.
 
 **Tests.** Unit: `uncharted.test.ts`, `chartFlow.test.ts`, `reveal.test.ts`, `blend.test.ts`, `proxystyle.test.ts`, `fx.test.ts`, `harbor.test.ts`. The Playwright scripts are not part of the archive.
+
+## Small fix: quay wall at the pier
+
+On a quay island the wall along the pier edge used to stop up to about 4 m short of the deck, because 2 m wall pieces overlapping the pier were skipped and nothing closed the leftover. The edge generator (`placeQuay` in `src/world/town/generate.ts`) now finds each walkable deck box that crosses the quay edge, runs full 2 m pieces up to the deck, and closes the remainder with one piece shortened by `Placed.stretch` (its collider is scaled too). Leftovers shorter than 0.15 m stay open. The wall ends 0.05 m from each deck edge, so the gap is the deck width plus 0.1 m. Edges without a pier still use the plain chain. The bollards in `german.ts` and `asia.ts` moved to the new wall ends. Tests: `harbor.test.ts`.
+
+## Phase 10: advanced notes (library, 2D mode only)
+
+The Notes tab gained callouts, links, a search palette, a night mode and per-page appearance. The 3D world is untouched.
+
+Callouts are a custom BlockNote block with five variants (info, tip, warning, grammar rule, example), an emoji icon you can change, and rich text inside. The slash menu has "Callout", "Grammar rule" and "Example". The drag-handle menu offers "Turn into" and "Duplicate".
+
+Typing "@" opens a menu of pages from the current island and words of the current island. The result is an inline chip that stores only the id of its target, so renaming a page or editing a word updates every chip. A deleted target shows a muted "deleted" chip. Clicking a page chip opens the page; clicking a word chip opens the word editor over the Notes tab. Each page ends with a collapsible "Linked from" list and the word editor has a "Mentioned in" list. Both come from an in-memory link index that Dexie hooks keep current.
+
+Ctrl+K (Cmd+K on a Mac) opens the search palette from any library tab. It searches page titles and bodies, words (lemma, meaning, examples, tags) and actions. Matching ignores accents and case (uber finds über, strasse finds Straße) and supports prefixes. The scope toggle switches between this island and all islands. The index is built lazily in memory, updated incrementally, and never exported. After a backup import it is rebuilt.
+
+Night mode is a set of CSS variables on `html[data-theme='night']`. The toggle in the top bar and in the palette cycles Light, Night and System; the choice is kept in localStorage under `ml:theme` and is not part of backups. An inline script in `index.html` sets the theme before the first paint. The 3D heads-up display keeps its light look in both modes. `src/notes/contrast.test.ts` checks that text pairs stay at 4.5:1 or better in both modes.
+
+The "Aa" menu in the page header sets font (default, serif, mono), small text, full width and a table of contents. These are optional fields on the page row, so no new database version was needed, and defaults are stored as no field at all.
+
+New islands now start with a theme that follows the language (ja, ko, zh: japan; it, es, fr, pt, el: mediterranean; de, nl, en: german; topic islands: the active island's theme) until the theme picker is touched.

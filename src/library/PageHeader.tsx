@@ -11,10 +11,12 @@ interface Props {
   page: PageRow; pages: PageRow[]; islandName: string;
   onTitle: (title: string) => void; onIcon: (emoji: string) => void; onCover: (fileId: string | undefined) => void;
   onSelect: (id: string) => void; onOpenIslands: () => void;
+  /** Extra buttons next to the cover buttons (the Aa menu). */
+  tools?: React.ReactNode;
 }
 
 /** Breadcrumb, cover banner, icon and title of the open page. */
-export function PageHeader({ page, pages, islandName, onTitle, onIcon, onCover, onSelect, onOpenIslands }: Props) {
+export function PageHeader({ page, pages, islandName, onTitle, onIcon, onCover, onSelect, onOpenIslands, tools }: Props) {
   const cover = useFileUrl(page.coverFileId);
   const [picker, setPicker] = useState(false);
   const [err, setErr] = useState('');
@@ -25,8 +27,10 @@ export function PageHeader({ page, pages, islandName, onTitle, onIcon, onCover, 
     if (!f) return;
     if (!f.type.startsWith('image/')) { setErr('That file is not an image.'); return; }
     setErr('');
-    try { const blob = await normalizePageCover(f);
-      onCover(await saveFileId(new File([blob], 'cover.jpg', { type: 'image/jpeg' }))); }
+    try {
+      const blob = await normalizePageCover(f);
+      onCover(await saveFileId(new File([blob], 'cover.jpg', { type: 'image/jpeg' })));
+    }
     catch { setErr('Could not read that picture.'); }
   };
 
@@ -49,6 +53,7 @@ export function PageHeader({ page, pages, islandName, onTitle, onIcon, onCover, 
           ))}
         </ol>
         <span className="ph-tools">
+          {tools}
           <label className="btn small file-btn">{page.coverFileId ? 'Replace cover' : 'Add cover'}
             <input ref={file} type="file" accept="image/*" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
           </label>

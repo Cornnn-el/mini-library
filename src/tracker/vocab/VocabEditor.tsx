@@ -11,6 +11,8 @@ import { MediaFields } from './MediaFields';
 import { TagInput } from './TagInput';
 import { TypeFields } from './TypeFields';
 import { draftFromVocab, emptyDraft, findDuplicates, validateDraft, vocabFromDraft, type Draft } from './model';
+import { MentionedIn } from '../../notes/Backlinks';
+import { openPage } from '../../notes/nav';
 import { useVocab } from './store';
 
 interface Props {
@@ -47,6 +49,7 @@ export function VocabEditor({ word, seed, onClose }: Props) {
 
   const close = () => { if (dirty()) { setConfirmClose(true); return; } void cleanup(false).then(onClose); };
   const discard = () => void cleanup(false).then(onClose);
+  const goPage = (id: string) => void cleanup(false).then(() => { onClose(); openPage(id); });
 
   const submit = async () => {
     const errs = validateDraft(d, pack);
@@ -127,6 +130,7 @@ export function VocabEditor({ word, seed, onClose }: Props) {
               <textarea id="notes" rows={3} value={d.notes} onChange={(e) => set({ notes: e.target.value })} spellCheck={false} /></div></details>
           <details className="disc" open={!!d.imageFileId || !!d.audioFileId}><summary>{pack.tts || !topic ? 'Picture and audio' : 'Picture'}</summary>
             <MediaFields imageId={d.imageFileId} audioId={d.audioFileId} onImage={(id) => set({ imageFileId: id })} onAudio={(id) => set({ audioFileId: id })} onCreated={(id) => created.current.push(id)} noAudio={topic} /></details>
+          {word && <MentionedIn wordId={word.id} islandId={word.islandId} disabled={dirty()} onOpen={goPage} />}
           <label className="check"><input type="checkbox" checked={d.suspended} onChange={(e) => set({ suspended: e.target.checked })} /> Suspend this {topic ? 'card' : 'word'} (hide it from study)</label>
         </form>
       </Dialog>

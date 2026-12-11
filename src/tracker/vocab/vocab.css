@@ -130,7 +130,7 @@
 }
 
 .vrow:hover {
-  background: #f7ecd2;
+  background: var(--row-hover);
 }
 
 .vrow-main {

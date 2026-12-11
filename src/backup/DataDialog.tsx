@@ -9,6 +9,7 @@ import { backupFileName, estimateSizes, exportBackup } from './exporter';
 import { BackupError, isAbort, type TableName } from './format';
 import { formatBytes, lastBackupLabel } from './health';
 import { deleteAllData, parseBackup, previewImport, runImport, type ImportPreview, type ImportResult, type Mode, type ParsedBackup } from './importer';
+import { resetNotesIndex } from '../notes/data';
 import { storageInfo, type StorageInfo } from './status';
 
 const ROWS: [TableName, string][] = [
@@ -126,6 +127,7 @@ export function DataDialog({ onClose, onBackedUp }: { onClose: () => void; onBac
         signal: ac.signal,
         onProgress: (f) => alive.current && setImp({ f: base + f * (1 - base), label: 'Restoring…', cancellable: f < 0.85 }),
       });
+      resetNotesIndex(); // search and backlinks are derived data: rebuilt from the restored tables on next use
       if (alive.current) { setDone(res); setParsed(null); }
       onBackedUp();
     } catch (e) {

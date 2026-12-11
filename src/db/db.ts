@@ -39,6 +39,11 @@ export interface PageRow {
   icon?: string;
   /** id in the files table. */
   coverFileId?: string;
+  /** Page appearance (Aa menu). All optional: a missing field means the default, see src/notes/pageSettings.ts. */
+  fontStyle?: 'default' | 'serif' | 'mono';
+  smallText?: boolean;
+  fullWidth?: boolean;
+  toc?: boolean;
 }
 
 export interface FileRow {

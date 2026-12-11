@@ -2,7 +2,8 @@ import { useState } from 'react';
 import type { IslandRow } from '../db/db';
 import { LANGUAGE_CHOICES } from '../languages/packs';
 import { themeFor } from '../themes/themes';
-import { useIslands } from './store';
+import { defaultThemeId, themeAfterChange } from './defaultTheme';
+import { useActiveIsland, useIslands } from './store';
 import { ThemePicker } from './ThemePicker';
 
 interface Props {
@@ -19,13 +20,18 @@ export function NewIslandForm({ onDone, onCancel, onStart, onFail, submitLabel =
   const [name, setName] = useState('');
   const [kind, setKind] = useState<'language' | 'topic'>('language');
   const [code, setCode] = useState('ja');
-  const [themeId, setThemeId] = useState('japan');
-  const [building, setBuilding] = useState(themeFor('japan').defaultBuildingName);
+  const active = useActiveIsland();
+  const activeTheme = active?.themeId ?? 'german';
+  const [themeId, setThemeId] = useState(defaultThemeId('language', 'ja', activeTheme));
+  const [themeTouched, setThemeTouched] = useState(false); // once the theme picker was used, language and kind stop overriding it
+  const [building, setBuilding] = useState(themeFor(defaultThemeId('language', 'ja', activeTheme)).defaultBuildingName);
   const [touched, setTouched] = useState(false); // once the person types a building name, theme changes stop overwriting it
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const pickTheme = (id: string) => { setThemeId(id); if (!touched) setBuilding(themeFor(id).defaultBuildingName); };
+  const applyTheme = (id: string) => { setThemeId(id); if (!touched) setBuilding(themeFor(id).defaultBuildingName); };
+  const pickTheme = (id: string) => { setThemeTouched(true); applyTheme(id); };
+  const follow = (k: 'language' | 'topic', c: string) => applyTheme(themeAfterChange(themeTouched, themeId, k, c, activeTheme));
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); onStart?.();
@@ -40,12 +46,12 @@ export function NewIslandForm({ onDone, onCancel, onStart, onFail, submitLabel =
       <label className="gf"><span className="lbl">Name</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'topic' ? 'e.g. Biology' : 'e.g. Japanese'} maxLength={60} /></label>
       <fieldset className="isl-kind">
         <legend className="lbl">Kind</legend>
-        <label><input type="radio" name="kind" checked={kind === 'language'} onChange={() => setKind('language')} /> Language</label>
-        <label><input type="radio" name="kind" checked={kind === 'topic'} onChange={() => setKind('topic')} /> Topic</label>
+        <label><input type="radio" name="kind" checked={kind === 'language'} onChange={() => { setKind('language'); follow('language', code); }} /> Language</label>
+        <label><input type="radio" name="kind" checked={kind === 'topic'} onChange={() => { setKind('topic'); follow('topic', code); }} /> Topic</label>
       </fieldset>
       {kind === 'language' && (
         <label className="gf sel"><span className="lbl">Language</span>
-          <select value={code} onChange={(e) => setCode(e.target.value)}>{LANGUAGE_CHOICES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}</select>
+          <select value={code} onChange={(e) => { setCode(e.target.value); follow(kind, e.target.value); }}>{LANGUAGE_CHOICES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}</select>
         </label>
       )}
       <p className="help">{kind === 'topic' ? 'A topic island has notes and flashcards with a front and a back. No grammar fields or speech.' : 'A language island has notes plus words with meanings, examples and spaced-repetition cards.'}</p>

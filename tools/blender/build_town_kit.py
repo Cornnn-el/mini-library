@@ -3111,6 +3111,20 @@ def _cliff_b(c):
     col(c, 5.8, 5.0, 4.4, z0=0.0)
 
 
+@kit('med_props', 'cliff_chunk_c', role='rock', fp=(5.0, 4.4))
+def _cliff_c(c):                                                          # about 5 m wide, 3.5 m tall
+    sphere(c, 0, 0, 1.5, 2.2, 1.9, 1.6, 'stone', seg=9, rings=5, jit=0.3, seed=41)
+    sphere(c, -0.5, 0.3, 2.8, 0.9, 0.8, 0.4, 'moss', seg=6, rings=3, jit=0.25, seed=42)
+    col(c, 4.2, 3.7, 3.2)
+
+
+@kit('med_props', 'cliff_chunk_d', role='rock', fp=(3.5, 3.0))
+def _cliff_d(c):                                                          # about 3.5 m wide, 2.5 m tall
+    sphere(c, 0, 0, 1.0, 1.7, 1.4, 1.2, 'stone', seg=8, rings=5, jit=0.3, seed=51)
+    sphere(c, 0.4, -0.2, 1.95, 0.55, 0.45, 0.25, 'foliage', seg=5, rings=3, jit=0.2, seed=52)
+    col(c, 3.0, 2.6, 2.2)
+
+
 # =====================================================================
 # kit_med.glb / kit_med_rows.glb  --  pastel stucco houses (skirt to y=-1.6), landmarks, library
 # =====================================================================
@@ -3611,20 +3625,47 @@ def _entrance_med(c):
 # =====================================================================
 # ASSEMBLY DEMO (mediterranean): a 4 m lane descending to the harbour in terraces joined by stairs
 # =====================================================================
+DEMO_WATER_Z = -0.5            # the demo sea plane; boats float here, rocks and the sea stack sink below it
+ROCK_DEPTH = 0.5               # lowest point of the big rocks sits at least this far BELOW the water plane
+LANE_HALF, CLEAR_STRIP = 2.0, 2.4   # facade plane |y| = LANE_HALF; keep |y| < CLEAR_STRIP/2 free of ground props
+
+
 def build_demo_med(x0, y0):
     coll = make_collection('DEMO_MED')
     kits = ('shared', 'med_props', 'med', 'med_rows')
     by = {r['spec']['name']: r['root'] for r in BUILT if r['spec']['kit'] in kits}
-    FP = {r['spec']['name']: r['spec']['fp'] for r in BUILT}
-    gm, sm, lm, wm = (demo_mat('demo_m_ground', '#8a9a5b'), demo_mat('demo_m_rock', '#9c8f80'),
-                      demo_mat('demo_m_lane', '#b5a48e'), demo_mat('demo_m_sea', '#2f78b8'))
-    RISE, RUN, TL, OFFS = 1.8, 3.5, 13.0, 2.0                  # lane = 4 m between the facades
+    SP = {r['spec']['name']: r['spec'] for r in BUILT if r['spec']['kit'] in kits}
+    FP = {n: s['fp'] for n, s in SP.items()}
+    gm, sm, lm = (demo_mat('demo_m_ground', '#8a9a5b'), demo_mat('demo_m_rock', '#9c8f80'),
+                  demo_mat('demo_m_lane', '#b5a48e'))
+    wm = demo_mat('demo_m_sea', '#2f78b8', alpha=0.6)                 # semi-transparent: submerged parts stay visible
+    RISE, RUN, TL, OFFS = 1.8, 3.5, 13.0, LANE_HALF
     xs = [k * (TL + RUN) for k in range(4)]
     zt = [5.4 - RISE * k for k in range(4)]
+    xe = xs[3] + TL
+    warnings = []
+
+    def half(name):                                                # half the footprint of a prop's collider(s)
+        r = by.get(name)
+        hs = [max(ch.scale.x, ch.scale.y) / 2 for ch in (r.children if r else []) if ch.name.startswith('Collider_')]
+        return max(hs) if hs else 0.0
+
+    def low(name):                                                 # lowest local Z of a root's meshes
+        r = by.get(name)
+        zs_ = [v.co.z for ch in (r.children if r else []) if ch.type == 'MESH' for v in ch.data.vertices]
+        return min(zs_) if zs_ else 0.0
 
     def put(name, x, y, z, rot=0.0):
-        if name in by:
-            clone_root(by[name], (x0 + x, y0 + y, z), rot, coll)
+        if name not in by:
+            return None
+        sp = SP[name]
+        ground = not sp['attach'] and sp['role'] not in ('house', 'entrance', 'landmark', 'boat') \
+            and not name.startswith('med_stairs') and x <= xe
+        if ground and abs(y) - half(name) < CLEAR_STRIP / 2 - 1e-6 and abs(y) < 5.0:
+            warnings.append('%s at y=%.2f intrudes into the %.1f m clear lane strip' % (name, y, CLEAR_STRIP))
+        if sp['attach'] and name != 'bunting_string' and abs(abs(y) - LANE_HALF) > 0.01 and abs(y) < 5.0 and x <= xe:
+            warnings.append('attachable %s at |y|=%.2f is not on the facade plane (|y|=%.1f)' % (name, abs(y), LANE_HALF))
+        return clone_root(by[name], (x0 + x, y0 + y, z), rot, coll)
 
     for k in range(4):
         xa, xb = (xs[k] - 10.0) if k == 0 else xs[k], xs[k] + TL
@@ -3639,13 +3680,14 @@ def build_demo_med(x0, y0):
                 quad3('m_bank%d_%s' % (k, ya), [(x0 + xt, y0 + ya, zt[k]), (x0 + xl, y0 + ya, zt[k + 1]),
                                                 (x0 + xl, y0 + yb, zt[k + 1]), (x0 + xt, y0 + yb, zt[k])], gm, coll)
             put('med_stairs_m', xl, 0.0, zt[k + 1], pi / 2)       # low end at the lower terrace, climbs toward -X
-            for sgn in (-1, 1):
-                put('lemon_tree_pot', xl - 0.3, sgn * 1.9, zt[k + 1])
-                put('amphora_big', xt + 0.3, sgn * 1.9, zt[k])
-            put('bougainvillea_panel', xt + 1.7, 1.0, zt[k] - 1.0, pi / 2)
-    xe = xs[3] + TL
-    quad3('m_sea', [(x0 + xe, y0 - 50, -0.5), (x0 + xe + 70, y0 - 50, -0.5), (x0 + xe + 70, y0 + 50, -0.5), (x0 + xe, y0 + 50, -0.5)], wm, coll)
-    quad3('m_below', [(x0 - 20, y0 - 50, -7), (x0 + xe, y0 - 50, -7), (x0 + xe, y0 + 50, -7), (x0 - 20, y0 + 50, -7)], gm, coll)
+            side = 1 if k % 2 == 0 else -1                        # ONE pot per flight, beside the stair wall, alternating sides
+            put('lemon_tree_pot', xl + 0.4, side * 2.0, zt[k + 1])
+    # sea (semi-transparent) and the ground below
+    quad3('m_sea', [(x0 + xe, y0 - 60, DEMO_WATER_Z), (x0 + xe + 80, y0 - 60, DEMO_WATER_Z),
+                    (x0 + xe + 80, y0 + 60, DEMO_WATER_Z), (x0 + xe, y0 + 60, DEMO_WATER_Z)], wm, coll)
+    quad3('m_seabed', [(x0 + xe, y0 - 60, DEMO_WATER_Z - 9), (x0 + xe + 80, y0 - 60, DEMO_WATER_Z - 9),
+                       (x0 + xe + 80, y0 + 60, DEMO_WATER_Z - 9), (x0 + xe, y0 + 60, DEMO_WATER_Z - 9)], sm, coll)
+    quad3('m_below', [(x0 - 20, y0 - 60, -7), (x0 + xe, y0 - 60, -7), (x0 + xe, y0 + 60, -7), (x0 - 20, y0 + 60, -7)], gm, coll)
     put('entrance_med', -5.2, 0.0, zt[0] + 0.6, pi / 2)          # library at the top
     rows = [(['house_med_a_row', 'house_med_b_row'], ['house_med_d_row', 'house_med_c_row']),
             (['house_med_f_row', 'house_arch_row'], ['house_med_e_row', 'house_cottage_row']),
@@ -3659,15 +3701,16 @@ def build_demo_med(x0, y0):
                 cx = x + w / 2
                 rot = 0.0 if side > 0 else pi
                 put(nm, cx, side * (OFFS + d / 2), zt[k], rot)
-                fy = side * OFFS
-                put('lemon_tree_pot', cx + w / 2 - 0.8, fy - side * 0.6, zt[k], rot)
-                put('flower_pot_big', cx - w / 2 + 0.7, fy - side * 0.5, zt[k], rot)
-                if n_ == 0:
+                fy = side * OFFS                                      # facade plane: attachables mount here
+                if n_ % 2 == 0:
+                    put('lemon_tree_pot', cx + w / 2 - 0.8, fy - side * 0.4, zt[k], rot)
                     put('hanging_sign_iron', cx - 1.4, fy, zt[k] + 2.5, rot)
                 else:
+                    put('flower_pot_big', cx - w / 2 + 0.7, fy - side * 0.4, zt[k], rot)
                     put('wall_lantern_ornate', cx + 1.0, fy, zt[k] + 2.2, rot)
+                    put('bougainvillea_panel', cx + w / 2 - 1.1, fy, zt[k], rot)     # on the facade, not in the lane
                 x += w
-        put('bunting_string', xs[k] + 6.5, 0.0, zt[k] + 4.2, pi / 2)         # across the lane
+        put('bunting_string', xs[k] + 6.5, 0.0, zt[k] + 4.2, pi / 2)         # strung between the facades, 4 m
         put('bunting_string', xs[k] + 10.0, 0.0, zt[k] + 3.6, pi / 2)
     # viewpoint with a stone parapet on the second terrace, dome tower behind the houses
     for i in range(5):
@@ -3677,23 +3720,44 @@ def build_demo_med(x0, y0):
     put('cafe_table_umbrella', xs[1] + 9.0, -8.6, zt[1])
     put('church_dome', xs[0] + 6.0, 16.0, zt[0], 0.0)
     put('lookout_pergola', xs[2] + 6.0, 9.5, zt[2], pi)
-    # harbour plaza at the bottom: stands, cafe tables, quay, boats, pines
-    for i, yy in enumerate((-6.0, 6.0)):
+    # harbour plaza: stands and cafe tables to the sides, centre line left open
+    for yy in (-6.0, 6.0):
         put('fruit_stand', xe - 4.0, yy, zt[3], pi / 2)
-    for i, yy in enumerate((-3.0, 0.5, 3.5)):
+    for yy in (-4.6, 4.6, 7.4):
         put('cafe_table_umbrella', xe - 7.5, yy, zt[3])
     put('lamp_post_med', xe - 1.0, -4.0, zt[3])
     put('lamp_post_med', xe - 1.0, 4.0, zt[3])
     for yq in range(-8, 9, 2):
-        put('quay_wall_section', xe, yq + 1.0, -0.9, pi / 2)
-        if yq % 4 == 0:
+        put('quay_wall_section', xe, yq + 1.0, DEMO_WATER_Z - 0.4, pi / 2)
+        if yq % 4 == 0 and abs(yq + 1.0) > 2.6:
             put('flower_pot_big', xe - 0.9, yq + 1.0, zt[3])
-    put('gozzo_a', xe + 4.0, -4.0, -0.5, pi / 2)
-    put('gozzo_b', xe + 5.0, 1.5, -0.5, pi / 2 + 0.2)
-    put('gozzo_c', xe + 3.5, 6.0, -0.5, pi / 2 - 0.1)
-    put('sea_stack', xe + 22.0, -12.0, -0.5)
-    put('cliff_chunk_a', xe + 3.0, -22.0, -0.2)
-    put('cliff_chunk_b', xe + 8.0, 20.0, -0.2)
+    # boats float AT the water plane (small draught so the waterline shows through the transparent sea)
+    boat_z = DEMO_WATER_Z - 0.12
+    for nm, bx_, by_, ang in (('gozzo_a', 4.0, -4.0, pi / 2), ('gozzo_b', 5.0, 1.5, pi / 2 + 0.2), ('gozzo_c', 3.5, 6.0, pi / 2 - 0.1)):
+        put(nm, xe + bx_, by_, boat_z, ang)
+        DEMO_CHECKS.append('%s hull bottom %.2f m %s the water plane (draught %.2f m)' % (
+            nm, abs(boat_z + low(nm) - DEMO_WATER_Z), 'below' if boat_z + low(nm) < DEMO_WATER_Z else 'above', DEMO_WATER_Z - (boat_z + low(nm))))
+    # rocks and the sea stack: lowest point >= ROCK_DEPTH below the water plane
+    low_world = {}
+    for nm, rx, ry in (('sea_stack', 22.0, -12.0), ('cliff_chunk_a', 3.0, -22.0), ('cliff_chunk_b', 8.0, 20.0),
+                       ('cliff_chunk_c', 12.0, -17.0), ('cliff_chunk_d', 15.0, 14.0)):
+        zr = DEMO_WATER_Z - ROCK_DEPTH - low(nm)
+        put(nm, xe + rx, ry, zr)
+        low_world[nm] = zr + low(nm)
+        top = zr + max([v.co.z for ch in by[nm].children if ch.type == 'MESH' for v in ch.data.vertices] or [0])
+        DEMO_CHECKS.append('%s lowest point %.2f m below the water plane (>= %.1f required), %.2f m of it stands above the water' % (
+            nm, DEMO_WATER_Z - low_world[nm], ROCK_DEPTH, top - DEMO_WATER_Z))
+        if DEMO_WATER_Z - low_world[nm] < ROCK_DEPTH - 1e-6:
+            warnings.append('%s is not embedded far enough' % nm)
+    # a camera at water level looking along the shore, to judge the embedding by eye (never exported)
+    cam = bpy.data.objects.new('DEMO_CAM_water_level', bpy.data.cameras.new('DEMO_CAM_water_level'))
+    cam[FLAG] = True
+    cam.data[FLAG] = True
+    cam.data.lens, cam.data.clip_end = 28.0, 400.0
+    cam.location = (x0 + xe + 9.0, y0 - 52.0, DEMO_WATER_Z + 0.25)
+    cam.rotation_euler = (pi / 2, 0.0, 0.0)                         # looks along +Y, parallel to the shore
+    coll.objects.link(cam)
+    # trees and planting
     put('cypress_tall', xs[0] + 3.0, -12.0, zt[0])
     put('cypress_tall', xs[1] + 11.0, 11.5, zt[1])
     put('cypress_tall', xs[2] + 2.0, -11.0, zt[2])
@@ -3702,6 +3766,11 @@ def build_demo_med(x0, y0):
     put('olive_tree', xs[2] + 11.0, -10.0, zt[2])
     put('agave_cluster', xs[2] + 8.0, 11.0, zt[2])
     put('bougainvillea_bush', xs[3] + 2.0, 10.0, zt[3])
+    for w_ in warnings:
+        print('DEMO WARNING:', w_)
+        DEMO_CHECKS.append('WARNING: ' + w_)
+    if not warnings:
+        DEMO_CHECKS.append('clear lane strip (%.1f m) and facade mounting: no violations' % CLEAR_STRIP)
     return coll
 
 
@@ -3718,6 +3787,8 @@ TILEABLE = {   # name: (glTF axis index, nominal length); ends must be flush at 
     'garden_wall_low': (0, 2.0), 'picket_fence_section': (0, 2.0), 'bunting_string': (0, 4.0)}
 LOW_PLANT_H = 0.7          # decorative plants lower than this need no collider
 SINK_OK = 0.25             # roles 'plant' and 'rock' may sink this far below the ground
+SINK_BY_PREFIX = {'cliff_chunk': 0.6}   # shoreline chunks are meant to sit deeper (name prefix -> allowance)
+DEMO_CHECKS = []           # lines produced by the demos (placement / embedding checks), appended to the report
 
 
 def make_label(text, pos, coll, size=0.6):
@@ -3757,14 +3828,22 @@ def layout_preview():
 # =====================================================================
 # ASSEMBLY DEMO v2.1: a tight, curved 4 m lane between touching terraces (never exported)
 # =====================================================================
-def demo_mat(name, hx):
+def demo_mat(name, hx, alpha=1.0):
     m = bpy.data.materials.new(name)
     m[FLAG] = True
     rgba = hex_lin(hx)
-    m.diffuse_color = rgba
+    m.diffuse_color = (rgba[0], rgba[1], rgba[2], alpha)
     try:
         m.use_nodes = True
-        _set(m.node_tree.nodes['Principled BSDF'], 'Base Color', rgba)
+        b = m.node_tree.nodes['Principled BSDF']
+        _set(b, 'Base Color', rgba)
+        if alpha < 1.0:
+            _set(b, 'Alpha', alpha)
+            for attr, val in (('surface_render_method', 'BLENDED'), ('blend_method', 'BLEND')):   # name differs per version
+                try:
+                    setattr(m, attr, val)
+                except Exception:
+                    pass
     except Exception:
         pass
     return m
@@ -4156,6 +4235,7 @@ def glb_door_z(js):
 
 def report(js_by_kit, paths):
     lines, errors = [], []
+    rocks = []
     totals = {k: 0 for k in KITS}
     lines.append('KIT REPORT v2.1  (glTF axes: X right, Y up, Z front)')
     lines.append('Front check: Blender -Y == glTF +Z (exporter maps (x,y,z)->(x,z,-y)); '
@@ -4184,9 +4264,10 @@ def report(js_by_kit, paths):
         if bad:
             problems.append('UNKNOWN MATERIALS %s' % bad)
         name = spec['name']
-        if spec['role'] in ('plant', 'rock'):              # low plants and rocks may sink up to SINK_OK
-            if lo[1] < -SINK_OK - 1e-3 or lo[1] > 0.03:
-                problems.append('NOT GROUNDED (%s min Y %.3f, allowed %.2f..0.03)' % (spec['role'], lo[1], -SINK_OK))
+        if spec['role'] in ('plant', 'rock'):              # low plants and rocks may sink (cliff_chunk*: 0.6 m)
+            sink = next((v for p, v in SINK_BY_PREFIX.items() if name.startswith(p)), SINK_OK)
+            if lo[1] < -sink - 1e-3 or lo[1] > 0.03:
+                problems.append('NOT GROUNDED (%s min Y %.3f, allowed %.2f..0.03)' % (spec['role'], lo[1], -sink))
         elif spec.get('skirt'):                            # slope skirt: min Y must be -1.6
             if abs(lo[1] + 1.6) > 0.05:
                 problems.append('SKIRT min Y %.3f != -1.6' % lo[1])
@@ -4221,6 +4302,9 @@ def report(js_by_kit, paths):
                 problems.append('ROW WIDTH %.3f != footprint %.3f' % (hi[0] - lo[0], spec['fp'][0]))
             if len(cols) != 1 or abs(cols[0].scale.x - spec['fp'][0]) > 1e-3 or abs(cols[0].scale.y - spec['fp'][1]) > 1e-3:
                 problems.append('ROW COLLIDER must be exactly one footprint box')
+        if name.startswith('cliff_chunk'):
+            rocks.append('  %-16s [%s] size %.2f x %.2f x %.2f  min Y %.2f  tris %d  colliders %d' % (
+                name, spec['kit'], hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], lo[1], res['tris'], len(cols)))
         lines.append('')
         lines.append('%s  [%s]  tris=%d/%d  lod=%d bevel=%s%s' % (
             spec['name'], spec['role'], res['tris'], budget, res['lod'], res['bevel'], '  attach' if spec['attach'] else ''))
@@ -4258,6 +4342,14 @@ def report(js_by_kit, paths):
             lines.append('TOTAL kit_%s: %d tris (limit %d) %s' % (k, v, KIT_LIMIT[k], 'ok' if ok else 'OVER'))
             if not ok:
                 errors.append('kit_%s total triangles %d > %d' % (k, v, KIT_LIMIT[k]))
+    if rocks:
+        lines.append('')
+        lines.append('SHORELINE ROCKS (cliff_chunk*, sink allowance %.1f m):' % SINK_BY_PREFIX['cliff_chunk'])
+        lines += rocks
+    if DEMO_CHECKS:
+        lines.append('')
+        lines.append('DEMO CHECKS:')
+        lines += ['  ' + d for d in DEMO_CHECKS]
     lowered = [r['spec']['name'] for r in BUILT if r['lod'] > 0]
     lines.append('')
     lines.append('Roots that needed reduced detail to meet their budget: %s' % (lowered or 'none'))

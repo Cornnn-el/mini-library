@@ -294,8 +294,8 @@
 }
 
 .pill.tag {
-  background: #dcebe9;
-  color: #164f58;
+  background: var(--tint-teal);
+  color: var(--on-teal);
 }
 
 .pill.tag button {
@@ -309,16 +309,16 @@
 }
 
 .pill.st-learning {
-  background: #f2d9a3;
+  background: var(--tint-ochre2);
 }
 
 .pill.st-review {
-  background: #cfe3c2;
+  background: var(--tint-green);
 }
 
 .pill.st-suspended {
-  background: #ddd;
-  color: #666;
+  background: var(--mute-bg);
+  color: var(--mute-ink);
 }
 
 /* Dialog */
@@ -428,8 +428,8 @@
   margin: 0;
   padding: 8px 12px 8px 28px;
   border-radius: 8px;
-  background: #f6dcd5;
-  color: #7d2a18;
+  background: var(--tint-brick);
+  color: var(--on-brick);
 }
 
 .disc {
@@ -648,11 +648,11 @@
 }
 
 .csv-tbl tr.bad td {
-  background: #f6dcd5;
+  background: var(--tint-brick);
 }
 
 .csv-tbl tr.dup td {
-  background: #f5e8c4;
+  background: var(--tint-ochre);
 }
 
 .hint-toast {
@@ -687,16 +687,16 @@
 }
 
 .pill.reg {
-  background: #e7dcec;
-  color: #4a2f57;
+  background: var(--tint-plum);
+  color: var(--on-plum);
 }
 
 .pill.reg-formal {
-  background: #d9dcec;
-  color: #2c3566;
+  background: var(--tint-blue);
+  color: var(--on-blue);
 }
 
 .pill.reg-informal {
-  background: #f3dcc9;
-  color: #7a3f12;
+  background: var(--tint-orange);
+  color: var(--on-ochre);
 }

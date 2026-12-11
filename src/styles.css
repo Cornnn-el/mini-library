@@ -1,4 +1,28 @@
 :root {
+  --plum: #6b3f7a;
+  --tint-teal: #dcebe9;
+  --on-teal: #164f58;
+  --tint-brick: #f6dcd5;
+  --on-brick: #7d2a18;
+  --tint-ochre: #f5e8c4;
+  --tint-ochre2: #f2d9a3;
+  --on-ochre: #7a3f12;
+  --tint-green: #cfe3c2;
+  --tint-plum: #e7dcec;
+  --on-plum: #4a2f57;
+  --tint-blue: #d9dcec;
+  --on-blue: #2c3566;
+  --tint-orange: #f3dcc9;
+  --mute-bg: #ddd;
+  --mute-ink: #595959;
+  --row-hover: #f7ecd2;
+  --bad-fill: #f3c9bd;
+  --lv0: #ece0c9;
+  --lv1: #cfe3df;
+  --lv2: #9ccac5;
+  --lv3: #5aa3a1;
+  --hover-wash: rgba(51, 32, 58, 0.06);
+  --margin-line: rgba(176, 68, 44, 0.35);
   --paper: #f4e9d2;
   --paper-deep: #e9d8b6;
   --sheet: #fbf4e4;
@@ -10,6 +34,57 @@
   --line: #d8c59f;
   --font-title: 'Alegreya', Georgia, serif;
   --font-body: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
+}
+
+/* Night: warm plum-charcoal paper, cream ink, same accents. Text pairs below are at least 4.5:1 (checked in notes/contrast.test.ts). */
+html[data-theme='night'] {
+  color-scheme: dark;
+  --paper: #231a28;
+  --paper-deep: #2d2233;
+  --sheet: #2a2030;
+  --ink: #f2e8d5;
+  --ink-soft: #b9a9bd;
+  --line: #4b3c52;
+  --teal: #5cc1cb;
+  --brick: #e98a72;
+  --ochre: #e0a94a;
+  --plum: #c9a2d6;
+  --tint-teal: #1f3b3d;
+  --on-teal: #9fd3d6;
+  --tint-brick: #4a2620;
+  --on-brick: #f0b5a6;
+  --tint-ochre: #4a3a1c;
+  --tint-ochre2: #5a4520;
+  --on-ochre: #e8c48a;
+  --tint-green: #2c4025;
+  --tint-plum: #3d2a47;
+  --on-plum: #dcc3e8;
+  --tint-blue: #2a3150;
+  --on-blue: #b9c3f0;
+  --tint-orange: #4a3320;
+  --mute-bg: #3b3340;
+  --mute-ink: #b7a9bb;
+  --row-hover: #34293a;
+  --bad-fill: #6b3326;
+  --lv0: #3a3040;
+  --lv1: #24474a;
+  --lv2: #2f6e72;
+  --lv3: #4a9a98;
+  --hover-wash: rgba(242, 232, 213, 0.08);
+  --margin-line: rgba(233, 138, 114, 0.35);
+}
+
+/* The 3D heads-up display keeps the light look in both modes: it sits on the sky, not on paper. */
+html[data-theme='night'] :is(.prompt, .notice, .controls-help, .view-btn, .compass, .cp-arrow, .sea-hint, .isl-world, .travel-loading, .town-loading) {
+  --paper: #f4e9d2;
+  --paper-deep: #e9d8b6;
+  --sheet: #fbf4e4;
+  --ink: #33203a;
+  --ink-soft: #6d5a70;
+  --line: #d8c59f;
+  --teal: #27707b;
+  --brick: #b0442c;
+  --ochre: #c58b2e;
 }
 
 *,
