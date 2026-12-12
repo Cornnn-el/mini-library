@@ -1,3 +1,4 @@
+import { Icon } from '../../icons/Icon';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useEscLayer } from './useEscLayer';
 
@@ -40,7 +41,7 @@ export function Dialog({ title, onClose, children, footer, variant = 'center' }:
       <div className="dlg" role="dialog" aria-modal="true" aria-labelledby={id} ref={box} onKeyDown={trap}>
         <header className="dlg-head">
           <h2 id={id}>{title}</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">×</button>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" size={18} /></button>
         </header>
         <div className="dlg-body">{children}</div>
         {footer && <footer className="dlg-foot">{footer}</footer>}

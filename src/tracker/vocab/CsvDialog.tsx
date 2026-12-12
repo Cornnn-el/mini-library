@@ -1,3 +1,4 @@
+import { Icon } from '../../icons/Icon';
 import { useMemo, useState } from 'react';
 import { TRACKER } from '../../config';
 import { Dialog } from '../shared/Dialog';
@@ -69,7 +70,7 @@ export function CsvDialog({ onClose }: { onClose: () => void }) {
               e.target.value = '';
             }} />
           </label>
-          <button type="button" className="btn" onClick={() => download('vocab-template.csv', '﻿' + sampleFor(pack))}>Download template</button>
+          <button type="button" className="btn" onClick={() => download('vocab-template.csv', '﻿' + sampleFor(pack))}><Icon name="download" />Download template</button>
           {fileName && text !== null && <span className="help">{fileName}</span>}
         </div>
         {result && <p className="qa-note" role="status">{result}</p>}

@@ -1,3 +1,4 @@
+import { Icon } from '../../icons/Icon';
 import { usePack } from '../../islands/store';
 import { GermanField } from '../shared/GermanField';
 import { hasCloze } from './cards';
@@ -20,7 +21,7 @@ export function ExamplesEditor({ examples, onChange }: { examples: Draft['exampl
           <button type="button" className="btn small" onClick={() => onChange(examples.filter((_, k) => k !== i))} aria-label={`Remove example ${i + 1}`}>Remove</button>
         </div>
       ))}
-      <button type="button" className="btn small" onClick={() => onChange([...examples, { de: '', tr: '' }])}>+ Add example</button>
+      <button type="button" className="btn small" onClick={() => onChange([...examples, { de: '', tr: '' }])}><Icon name="plus" />Add example</button>
     </div>
   );
 }

@@ -220,3 +220,13 @@ Night mode is a set of CSS variables on `html[data-theme='night']`. The toggle i
 The "Aa" menu in the page header sets font (default, serif, mono), small text, full width and a table of contents. These are optional fields on the page row, so no new database version was needed, and defaults are stored as no field at all.
 
 New islands now start with a theme that follows the language (ja, ko, zh: japan; it, es, fr, pt, el: mediterranean; de, nl, en: german; topic islands: the active island's theme) until the theme picker is touched.
+
+### Phase 10 follow-up fixes
+
+Search: a query that holds any character other than a letter, digit or space (for example `i++`, `C#`, `=>`, `a=b`) is searched as a literal, case- and accent-insensitive substring over titles, bodies, lemmas, meanings and extra text, and only the literal occurrences are highlighted in the list, the snippets and the preview. Ordinary word queries still match prefixes, except that a one-letter word must match a whole word. Search and highlight share one predicate, so nothing is highlighted that did not match.
+
+Icons: the line icons live in `src/icons/` and are used through `<Icon name="search" />`. See `src/icons/README.md` for the source, the license note and how to swap the set. Emoji remain only where a person picks them (page icons, callout icons).
+
+Top bar: the search, theme, Data and Exit buttons now have the same height, radius and hairline border as the tab pills.
+
+Editor: link chips are inline elements that sit on the text baseline. The callout picker uses a six-column grid and opens upward when there is no room below. The editor has its own left gutter, so the block handles ("+" and the six dots) are inside its hover area; before, the editor had no padding and the handles sat outside it, which left a dead zone. Esc now closes an open block menu or "/" menu first instead of leaving the library.

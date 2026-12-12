@@ -1,3 +1,5 @@
+import { Icon } from '../icons/Icon';
+import { PageGlyph } from '../notes/PageGlyph';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { PageRow } from '../db/db';
@@ -48,7 +50,7 @@ export function Sidebar(p: Props) {
             menuOpen={menu?.id === r.page.id} index={i} />
         ))}
       </ul>
-      <button className="new-page" onClick={() => p.onCreate(null)}>New page</button>
+      <button className="new-page" onClick={() => p.onCreate(null)}><Icon name="plus" />New page</button>
 
       {menu && createPortal(
         <RowMenu pages={p.pages} id={menu.id} x={menu.x} y={menu.y} onClose={() => setMenu(null)}
@@ -77,7 +79,7 @@ function Row({ row, color, current, editing, menuOpen, onSelect, onToggle, onRen
   return (
     <li className={'spine node' + (current ? ' cur' : '')} style={{ ['--spine' as string]: color, ['--depth' as string]: depth }} data-depth={depth} data-index={index}>
       {hasChildren
-        ? <button type="button" className="twisty" aria-expanded={expanded} aria-label={`${expanded ? 'Collapse' : 'Expand'} ${name}`} onClick={onToggle}>{expanded ? '▾' : '▸'}</button>
+        ? <button type="button" className="twisty" aria-expanded={expanded} aria-label={`${expanded ? 'Collapse' : 'Expand'} ${name}`} onClick={onToggle}><Icon name={expanded ? 'chevron-down' : 'chevron-right'} /></button>
         : <span className="twisty none" aria-hidden="true" />}
       {editing ? (
         <input ref={input} className="node-edit" value={page.title} aria-label={`Rename ${name}`} placeholder="Untitled"
@@ -85,11 +87,11 @@ function Row({ row, color, current, editing, menuOpen, onSelect, onToggle, onRen
           onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') onDoneEditing(); }} />
       ) : (
         <button className="spine-open" onClick={onSelect} aria-current={current ? 'page' : undefined}>
-          {page.icon && <span className="node-icon" aria-hidden="true">{page.icon}</span>}{name}
+          <span className="node-icon"><PageGlyph icon={page.icon} /></span>{name}
         </button>
       )}
       <button type="button" className={'node-menu' + (menuOpen ? ' on' : '')} aria-label={`Actions for ${name}`} aria-haspopup="menu" aria-expanded={menuOpen}
-        onClick={(e) => onMenu(e.currentTarget)}>⋯</button>
+        onClick={(e) => onMenu(e.currentTarget)}><Icon name="more" size={18} /></button>
     </li>
   );
 }
@@ -130,13 +132,13 @@ function RowMenu({ pages, id, x, y, onClose, onRename, onAddSub, onShift, onModa
   if (!page) return null;
   return (
     <div className="row-menu" role="menu" aria-label={`Actions for ${page.title || 'Untitled'}`} ref={box} style={{ left, top }} onKeyDown={key}>
-      <button role="menuitem" type="button" onClick={act(onRename)}>Rename</button>
-      <button role="menuitem" type="button" onClick={act(onAddSub)}>Add subpage</button>
-      <button role="menuitem" type="button" disabled={i <= 0} onClick={act(() => onShift(-1))}>Move up</button>
-      <button role="menuitem" type="button" disabled={i < 0 || i >= sibs.length - 1} onClick={act(() => onShift(1))}>Move down</button>
-      <button role="menuitem" type="button" onClick={act(() => onModal('move'))}>Move to…</button>
-      <button role="menuitem" type="button" onClick={act(() => onModal('icon'))}>Change icon</button>
-      <button role="menuitem" type="button" className="danger" onClick={act(() => onModal('delete'))}>Delete</button>
+      <button role="menuitem" type="button" onClick={act(onRename)}><Icon name="edit" />Rename</button>
+      <button role="menuitem" type="button" onClick={act(onAddSub)}><Icon name="plus" />Add subpage</button>
+      <button role="menuitem" type="button" disabled={i <= 0} onClick={act(() => onShift(-1))}><Icon name="chevron-up" />Move up</button>
+      <button role="menuitem" type="button" disabled={i < 0 || i >= sibs.length - 1} onClick={act(() => onShift(1))}><Icon name="chevron-down" />Move down</button>
+      <button role="menuitem" type="button" onClick={act(() => onModal('move'))}><Icon name="move" />Move to…</button>
+      <button role="menuitem" type="button" onClick={act(() => onModal('icon'))}><Icon name="page" />Change icon</button>
+      <button role="menuitem" type="button" className="danger" onClick={act(() => onModal('delete'))}><Icon name="trash" />Delete</button>
     </div>
   );
 }
@@ -151,7 +153,7 @@ function MoveDialog({ pages, page, onClose, onPick }: { pages: PageRow[]; page: 
         {targets.map((t) => (
           <li key={t.id ?? 'top'} style={{ paddingLeft: t.depth * 16 }}>
             <button type="button" className={'mv' + (t.id === parent ? ' on' : '')} disabled={t.id === parent} onClick={() => onPick(t.id)}>
-              {t.id === null ? 'Top level' : (t.page?.icon ? t.page.icon + ' ' : '') + (t.page?.title || 'Untitled')}{t.id === parent ? ' (current)' : ''}
+              {t.id === null ? 'Top level' : <><PageGlyph icon={t.page?.icon} /> {t.page?.title || 'Untitled'}</>}{t.id === parent ? ' (current)' : ''}
             </button>
           </li>
         ))}

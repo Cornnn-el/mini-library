@@ -1,3 +1,4 @@
+import { Icon } from '../icons/Icon';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { PageRow } from '../db/db';
@@ -63,7 +64,7 @@ export function PageHeader({ page, pages, islandName, onTitle, onIcon, onCover, 
       {err && <p className="qa-warn" role="alert">{err}</p>}
       <div className="ph-title">
         <button type="button" className={'ph-icon' + (page.icon ? '' : ' empty')} onClick={() => setPicker(true)} aria-haspopup="dialog"
-          aria-label={page.icon ? `Page icon ${page.icon}. Change` : 'Add page icon'}>{page.icon ?? '＋'}</button>
+          aria-label={page.icon ? `Page icon ${page.icon}. Change` : 'Add page icon'}>{page.icon ?? <Icon name="plus" size={20} />}</button>
         <input className="page-title" value={page.title} placeholder="Untitled" aria-label="Page title" onChange={(e) => onTitle(e.target.value)} />
       </div>
       {picker && createPortal(<EmojiPicker current={page.icon} onPick={onIcon} onClose={() => setPicker(false)} />, document.body)}

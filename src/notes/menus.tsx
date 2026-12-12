@@ -1,6 +1,8 @@
 import { filterSuggestionItems, insertOrUpdateBlockForSlashMenu } from '@blocknote/core';
 import { SideMenuExtension } from '@blocknote/core/extensions';
 import { DragHandleMenu, RemoveBlockItem, BlockColorsItem, getDefaultReactSlashMenuItems, useBlockNoteEditor, useComponentsContext, useExtensionState, usePortalElement, type DefaultReactSuggestionItem } from '@blocknote/react';
+import { Icon } from '../icons/Icon';
+import { PageGlyph } from './PageGlyph';
 import { CALLOUT_VARIANTS, VARIANT_ICON, VARIANT_LABEL } from './callout';
 import { ensureNotesIndex, notesSearch, useNotes } from './data';
 import type { NotesEditor } from './schema';
@@ -15,8 +17,8 @@ const CALLOUT_ENTRIES = [
 
 export function slashItems(editor: NotesEditor, query: string): DefaultReactSuggestionItem[] {
   const callouts: DefaultReactSuggestionItem[] = CALLOUT_ENTRIES.map((c) => ({
-    title: c.title, subtext: c.subtext, aliases: [...c.aliases], group: 'Callouts', icon: <span aria-hidden="true">{VARIANT_ICON[c.variant]}</span>,
-    onItemClick: () => insertOrUpdateBlockForSlashMenu(editor, { type: 'callout', props: { variant: c.variant, icon: VARIANT_ICON[c.variant] } }),
+    title: c.title, subtext: c.subtext, aliases: [...c.aliases], group: 'Callouts', icon: <Icon name={VARIANT_ICON[c.variant]} size={18} />,
+    onItemClick: () => insertOrUpdateBlockForSlashMenu(editor, { type: 'callout', props: { variant: c.variant, icon: '' } }),
   }));
   return filterSuggestionItems([...getDefaultReactSlashMenuItems(editor), ...callouts], query);
 }
@@ -39,14 +41,14 @@ export async function mentionItems(editor: NotesEditor, query: string, islandId:
   const pageItems: DefaultReactSuggestionItem[] = pageIds.filter((id) => id !== currentPageId && pages.has(id)).slice(0, 6).map((id) => {
     const p = pages.get(id)!;
     return {
-      title: p.title.trim() || 'Untitled', group: 'Pages', icon: <span aria-hidden="true">{p.icon ?? '📄'}</span>,
+      title: p.title.trim() || 'Untitled', group: 'Pages', icon: <PageGlyph icon={p.icon} size={18} />,
       onItemClick: () => editor.insertInlineContent([{ type: 'pageLink', props: { pageId: id } }, ' ']),
     };
   });
   const wordItems: DefaultReactSuggestionItem[] = wordIds.filter((id) => words.has(id)).slice(0, 6).map((id) => {
     const w = words.get(id)!;
     return {
-      title: (w.article ? w.article + ' ' : '') + w.lemma, subtext: w.meaning, group: 'Words', icon: <span aria-hidden="true">🔤</span>,
+      title: (w.article ? w.article + ' ' : '') + w.lemma, subtext: w.meaning, group: 'Words', icon: <Icon name="book" size={18} />,
       onItemClick: () => editor.insertInlineContent([{ type: 'wordLink', props: { wordId: id } }, ' ']),
     };
   });
@@ -68,7 +70,7 @@ const TURN_INTO: Target[] = [
   { label: 'Check list', type: 'checkListItem' },
   { label: 'Quote', type: 'quote' },
   { label: 'Code', type: 'codeBlock' },
-  ...CALLOUT_VARIANTS.map((v) => ({ label: 'Callout: ' + VARIANT_LABEL[v], type: 'callout', props: { variant: v, icon: VARIANT_ICON[v] } })),
+  ...CALLOUT_VARIANTS.map((v) => ({ label: 'Callout: ' + VARIANT_LABEL[v], type: 'callout', props: { variant: v, icon: '' } })),
 ];
 
 const stripIds = (b: any): any => ({ ...b, id: undefined, children: (b.children ?? []).map(stripIds) });

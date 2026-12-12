@@ -1,3 +1,4 @@
+import { Icon } from '../../icons/Icon';
 import { useMemo, useRef, useState } from 'react';
 import { useVocab } from './store';
 import { GermanField } from '../shared/GermanField';
@@ -50,7 +51,7 @@ export function QuickAdd({ onDetails }: { onDetails: (term: string, meaning: str
         {parsed?.suggestVerb && !asVerb && (
           <button type="button" className="chip" onClick={() => setAsVerb(true)}>Save "{parsed.lemma}" as a verb?</button>
         )}
-        {asVerb && <button type="button" className="chip on" onClick={() => setAsVerb(false)}>Saving as verb ✓ (click to undo)</button>}
+        {asVerb && <button type="button" className="chip on" onClick={() => setAsVerb(false)}>Saving as verb <Icon name="check" size={14} /> (click to undo)</button>}
         {parsed?.article && <span className="qa-note">Noun with article <b className={`art-t art-${parsed.article}`}>{parsed.article}</b>, saved as {parsed.lemma}.</span>}
         {dupes.length > 0 && (
           <span className="qa-warn" role="alert">

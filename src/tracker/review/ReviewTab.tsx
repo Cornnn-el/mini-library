@@ -1,3 +1,4 @@
+import { Icon } from '../../icons/Icon';
 import { useCallback, useEffect, useState } from 'react';
 import type { CardRow, SettingsRow } from '../../db/db';
 import { HintToast } from '../shared/HintToast';
@@ -78,7 +79,7 @@ export default function ReviewTab({ onGoVocab, practice, onPracticeStarted }: { 
             {total === 0 && <p className="help">{home.dueLater ? `${home.dueLater} cards are scheduled for later. ` : ''}Nothing is due. You can still practice with Free practice, or add more {pack.id === 'topic' ? 'cards' : 'words'}.</p>}
           </>
         )}
-        <button type="button" className="btn small rv-set" onClick={() => setPanel('settings')}>Settings…</button>
+        <button type="button" className="btn small rv-set" onClick={() => setPanel('settings')}><Icon name="settings" />Settings…</button>
       </div>
       <HintToast />
       {panel === 'settings' && <SettingsDialog settings={st} onClose={() => setPanel(null)} onSave={(s) => { void saveSettings(s).then(() => { setPanel(null); void refresh(); }); }} />}

@@ -9,18 +9,55 @@ export function tokenize(text: string): Token[] {
   return out;
 }
 
-const foldedQuery = (q: string) => tokenize(q).map((t) => t.folded);
+/** A search query: a literal when it holds any character that is not a letter, digit or space, otherwise folded word tokens. */
+export interface ParsedQuery { literal?: string; tokens: string[] }
 
-/** [start, end) ranges of the words in `text` that begin with one of the (folded) query tokens. */
-export function highlight(text: string, qTokens: string[]): [number, number][] {
-  return tokenize(text).filter((t) => qTokens.some((q) => t.folded.startsWith(q))).map((t) => [t.start, t.end]);
+export function parseQuery(q: string): ParsedQuery {
+  const t = q.trim();
+  if (/[^\p{L}\p{N}\s]/u.test(t)) return { literal: t, tokens: [] };
+  return { tokens: tokenize(t).map((x) => x.folded) };
+}
+
+/** The one predicate for word queries: whole word for a one-letter token, prefix otherwise. Search and highlight both use it. */
+const tokenMatches = (word: string, qt: string) => (qt.length === 1 ? word === qt : word.startsWith(qt));
+
+/** Fold one character at a time so every folded character can be traced back to the original text (ß -> ss, ü -> u). */
+function foldChars(text: string, withMap: true): { f: string; from: number[]; to: number[] };
+function foldChars(text: string, withMap?: false): string;
+function foldChars(text: string, withMap?: boolean) {
+  let f = '';
+  const from: number[] = [], to: number[] = [];
+  let i = 0;
+  for (const ch of text) {
+    const next = i + ch.length;
+    const out = ch.charCodeAt(0) < 128 ? ch.toLowerCase() : fold(ch);
+    f += out;
+    if (withMap) for (let k = 0; k < out.length; k++) { from.push(i); to.push(next); }
+    i = next;
+  }
+  return withMap ? { f, from, to } : f;
+}
+
+function literalRanges(text: string, literal: string): [number, number][] {
+  const needle = foldChars(literal);
+  if (!needle) return [];
+  const { f, from, to } = foldChars(text, true);
+  const out: [number, number][] = [];
+  for (let at = f.indexOf(needle); at >= 0; at = f.indexOf(needle, at + needle.length)) out.push([from[at], to[at + needle.length - 1]]);
+  return out;
+}
+
+/** [start, end) ranges in `text` that match the query: its literal, or the words that match a query token. */
+export function highlight(text: string, q: ParsedQuery): [number, number][] {
+  if (q.literal !== undefined) return literalRanges(text, q.literal);
+  return tokenize(text).filter((t) => q.tokens.some((qt) => tokenMatches(t.folded, qt))).map((t) => [t.start, t.end]);
 }
 
 export interface Snippet { text: string; marks: [number, number][] }
 
 /** A window of about `width` characters around the first match, with marks relative to the window. */
-export function snippet(text: string, qTokens: string[], width = 90): Snippet | undefined {
-  const marks = highlight(text, qTokens);
+export function snippet(text: string, q: ParsedQuery, width = 90): Snippet | undefined {
+  const marks = highlight(text, q);
   if (!marks.length) return undefined;
   const from = Math.max(0, marks[0][0] - Math.floor(width / 3));
   const to = Math.min(text.length, from + width);
@@ -38,7 +75,7 @@ type Field = keyof typeof WEIGHT;
 const FIELDS = Object.keys(WEIGHT) as Field[];
 const EXACT = 20;
 
-interface Doc { kind: DocKind; id: string; islandId: string; body?: string; tokens: string[] }
+interface Doc { kind: DocKind; id: string; islandId: string; body?: string; tokens: string[]; raw: Partial<Record<Field, string>>; folded?: Partial<Record<Field, string>> }
 const keyOf = (kind: DocKind, id: string) => kind + ':' + id;
 
 /**
@@ -87,14 +124,16 @@ export class SearchIndex {
         seen.add(t.folded);
       }
     }
-    this.docs.set(key, { kind, id, islandId, body, tokens: [...seen] });
+    this.docs.set(key, { kind, id, islandId, body, tokens: [...seen], raw: fields });
   }
 
   private tokenList() { return (this.sorted ??= [...this.postings.keys()].sort()); }
 
   /** Every document that has all query tokens (as prefixes), best first. */
   search(q: string, opt: { islandId?: string; limit?: number } = {}): Hit[] {
-    const qs = foldedQuery(q);
+    const pq = parseQuery(q);
+    if (pq.literal !== undefined) return this.searchLiteral(pq, opt);
+    const qs = pq.tokens;
     if (!qs.length) return [];
     const list = this.tokenList();
     let scores: Map<string, number> | null = null;
@@ -103,6 +142,7 @@ export class SearchIndex {
       let lo = 0, hi = list.length;
       while (lo < hi) { const mid = (lo + hi) >> 1; if (list[mid] < qt) lo = mid + 1; else hi = mid; }
       for (let i = lo; i < list.length && list[i].startsWith(qt); i++) {
+        if (!tokenMatches(list[i], qt)) continue;
         const bonus = list[i] === qt ? EXACT : 0;
         for (const [key, mask] of this.postings.get(list[i])!) {
           if (scores && !scores.has(key)) continue;
@@ -123,7 +163,29 @@ export class SearchIndex {
     }
     hits.sort((a, b) => b.score - a.score);
     const out = hits.slice(0, opt.limit ?? 50);
-    for (const h of out) { const d = this.docs.get(keyOf(h.kind, h.id))!; if (d.body) h.snippet = snippet(d.body, qs); }
+    for (const h of out) { const d = this.docs.get(keyOf(h.kind, h.id))!; if (d.body) h.snippet = snippet(d.body, pq); }
+    return out;
+  }
+
+  /** Substring search over every field, folded the same way as the query. Scans folded text that is built on first use per document. */
+  private searchLiteral(pq: ParsedQuery, opt: { islandId?: string; limit?: number }): Hit[] {
+    const needle = foldChars(pq.literal!);
+    if (!needle) return [];
+    const hits: Hit[] = [];
+    for (const d of this.docs.values()) {
+      if (opt.islandId && d.islandId !== opt.islandId) continue;
+      const fl = (d.folded ??= {});
+      let score = 0;
+      for (const f of FIELDS) {
+        const raw = d.raw[f];
+        if (!raw || WEIGHT[f] <= score) continue;
+        if ((fl[f] ??= foldChars(raw)).includes(needle)) score = WEIGHT[f];
+      }
+      if (score) hits.push({ kind: d.kind, id: d.id, islandId: d.islandId, score });
+    }
+    hits.sort((a, b) => b.score - a.score);
+    const out = hits.slice(0, opt.limit ?? 50);
+    for (const h of out) { const d = this.docs.get(keyOf(h.kind, h.id))!; if (d.body) h.snippet = snippet(d.body, pq); }
     return out;
   }
 }

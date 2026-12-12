@@ -5,6 +5,7 @@ import { ArticleBadge } from '../tracker/shared/ArticleBadge';
 import { ensureNotesIndex, useNotes } from './data';
 import { resolvePageChip, resolveWordChip } from './links';
 import { openPage, openWord } from './nav';
+import { PageGlyph } from './PageGlyph';
 
 /** Keyboard and mouse activation for a chip. Only a plain click or Enter/Space counts; Ctrl-click and middle click do nothing special. */
 const press = (go: () => void) => ({
@@ -25,7 +26,7 @@ function PageChip({ id }: { id: string }) {
   if (!ready) return <span className="chip chip-page chip-wait">…</span>;
   const r = resolvePageChip(id, pages, island);
   if (r.deleted) return <span className="chip chip-page chip-gone" title="This page was deleted">{r.label}</span>;
-  return <span className="chip chip-page" {...press(() => openPage(id))} title="Open page"><span aria-hidden="true">{r.icon ?? '📄'}</span> {r.label}</span>;
+  return <span className="chip chip-page" {...press(() => openPage(id))} title="Open page"><PageGlyph icon={r.icon} size={14} /> {r.label}</span>;
 }
 
 function WordChip({ id }: { id: string }) {

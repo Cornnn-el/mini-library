@@ -1,3 +1,4 @@
+import { Icon } from '../icons/Icon';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePlayer } from '../player/store';
 import { Dialog } from '../tracker/shared/Dialog';
@@ -199,7 +200,7 @@ export function DataDialog({ onClose, onBackedUp }: { onClose: () => void; onBac
             ? <Progress f={exp.f} label={exp.label} onCancel={() => abort.current?.abort()} />
             : (
               <div className="dd-row">
-                <button className="btn primary" onClick={() => void onExport(false)} disabled={busy}>Download backup</button>
+                <button className="btn primary" onClick={() => void onExport(false)} disabled={busy}><Icon name="download" />Download backup</button>
                 {canPickFolder() && <button className="btn" onClick={() => void onExport(true)} disabled={busy}>Save to a folder…</button>}
               </div>
             )}
@@ -210,7 +211,7 @@ export function DataDialog({ onClose, onBackedUp }: { onClose: () => void; onBac
           <h3>Import</h3>
           <p className="help">Choose a backup made by this app. It is checked first; nothing is changed until you confirm.</p>
           <label className="btn dd-file">
-            Choose backup file…
+            <Icon name="upload" />Choose backup file…
             <input type="file" accept=".zip,application/zip" hidden disabled={busy} onChange={(e) => { void onPick(e.target.files?.[0]); e.target.value = ''; }} aria-label="Choose backup file" />
           </label>
           {fileName && <span className="dd-fname">{fileName}</span>}

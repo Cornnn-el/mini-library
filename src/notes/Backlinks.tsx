@@ -1,3 +1,4 @@
+import { PageGlyph } from './PageGlyph';
 import { useMemo } from 'react';
 import { backlinksOfPage, ensureNotesIndex, mentionsOfWord, useNotes } from './data';
 import { useEffect } from 'react';
@@ -20,7 +21,7 @@ export function LinkedFrom({ pageId, islandId }: { pageId: string; islandId: str
   return (
     <details className="backlinks">
       <summary>Linked from ({list.length})</summary>
-      <ul>{list.map(({ id, p }) => <li key={id}><button type="button" className="link" onClick={() => openPage(id)}>{(p!.icon ?? '📄') + ' ' + (p!.title.trim() || 'Untitled')}</button></li>)}</ul>
+      <ul>{list.map(({ id, p }) => <li key={id}><button type="button" className="link" onClick={() => openPage(id)}><PageGlyph icon={p!.icon} /> {p!.title.trim() || 'Untitled'}</button></li>)}</ul>
     </details>
   );
 }
@@ -33,7 +34,7 @@ export function MentionedIn({ wordId, islandId, onOpen, disabled }: { wordId: st
     <details className="backlinks">
       <summary>Mentioned in ({list.length})</summary>
       {disabled && <p className="help">Save the word first, then you can open these pages.</p>}
-      <ul>{list.map(({ id, p }) => <li key={id}><button type="button" className="link" disabled={disabled} onClick={() => onOpen(id)}>{(p!.icon ?? '📄') + ' ' + (p!.title.trim() || 'Untitled')}</button></li>)}</ul>
+      <ul>{list.map(({ id, p }) => <li key={id}><button type="button" className="link" disabled={disabled} onClick={() => onOpen(id)}><PageGlyph icon={p!.icon} /> {p!.title.trim() || 'Untitled'}</button></li>)}</ul>
     </details>
   );
 }

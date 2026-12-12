@@ -430,7 +430,17 @@
 }
 
 .node-icon {
+  display: inline-flex;
   margin-right: 6px;
+  vertical-align: middle;
+  color: var(--ink-soft);
+}
+
+.new-page {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 
 .node-edit {
@@ -674,6 +684,8 @@ button.crumb:hover {
 }
 
 .ph-icon.empty {
+  display: grid;
+  place-items: center;
   font-size: 22px;
   color: var(--ink-soft);
   border-style: dashed;
@@ -698,4 +710,101 @@ button.crumb:hover {
     height: 40px;
     font-size: 26px;
   }
+}
+
+/* Right-hand bar buttons: same height, radius and hairline as the tab pills (36 px; 33 px on phones where the pills shrink) */
+.lib-bar {
+  --bar-h: 36px;
+}
+
+@media (max-width: 520px) {
+  .lib-bar {
+    --bar-h: 32px;
+  }
+}
+
+.lib-bar .bar-btn,
+.lib-bar .data-btn,
+.lib-bar .exit {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--bar-h);
+  margin-left: 0;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--ink);
+  font: 500 16px var(--font-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.lib-bar .bar-btn {
+  flex: none;
+  width: var(--bar-h);
+  padding: 0;
+}
+
+.lib-bar .data-btn,
+.lib-bar .exit,
+.lib-bar .theme-btn {
+  flex: none;
+}
+
+.lib-bar .bar-btn:hover,
+.lib-bar .data-btn:hover {
+  border-color: var(--ink);
+  background: var(--paper-deep);
+  color: var(--ink);
+}
+
+.lib-bar .exit:hover {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--sheet);
+}
+
+.lib-bar .exit span {
+  margin-left: 2px;
+}
+
+.lib-bar .isl-btn {
+  box-sizing: border-box;
+  min-height: var(--bar-h);
+}
+
+.lib-bar>.isl-btn+.bar-btn {
+  margin-left: auto;
+}
+
+.lib-bar .theme-btn {
+  display: inline-flex;
+}
+
+@media (max-width: 520px) {
+
+  .lib-bar .bar-btn,
+  .lib-bar .data-btn,
+  .lib-bar .exit {
+    padding: 0 10px;
+    font-size: 15px;
+  }
+
+  .lib-bar .bar-btn {
+    padding: 0;
+  }
+}
+
+/* The side-menu handles ("+" and the six dots) live left of the text. Give the editor a gutter of its own so they sit inside
+   its hover area (no dead zone between block and handle); the negative margin keeps the text where it was. */
+.sheet .bn-container[data-color-scheme] {
+  margin-left: calc(-1 * var(--pad-l));
+}
+
+.sheet .bn-editor {
+  padding-left: var(--pad-l);
 }

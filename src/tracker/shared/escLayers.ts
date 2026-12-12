@@ -4,7 +4,13 @@ interface Layer { close: () => void }
 const stack: Layer[] = [];
 let bound = false;
 
-export const hasEscLayer = () => stack.length > 0;
+// Editor popups (block menu, "/" and "@" menus) close themselves on Esc. They are gone from the page by the time the
+// app-level handler runs, so note at the start of the key press whether one was open.
+const POPUPS = '.mantine-Menu-dropdown, .bn-suggestion-menu';
+let popupOpenOnEsc = false;
+if (typeof window !== 'undefined') window.addEventListener('keydown', (e) => { popupOpenOnEsc = e.key === 'Escape' && !!document.querySelector(POPUPS); }, true);
+
+export const hasEscLayer = () => stack.length > 0 || popupOpenOnEsc;
 
 /** Close the topmost layer. Returns false when there is none. */
 export function runTopEscLayer(): boolean {

@@ -1,3 +1,4 @@
+import { Icon } from '../../icons/Icon';
 import { useId, useMemo, useState } from 'react';
 
 /** Chips + a text box. Enter or comma adds; suggestions come from tags already used. */
@@ -17,7 +18,7 @@ export function TagInput({ tags, onChange, all }: { tags: string[]; onChange: (t
       <label htmlFor={id} className="lbl">Tags</label>
       <div className="tagbox">
         {tags.map((t) => (
-          <span key={t} className="pill tag">{t}<button type="button" aria-label={`Remove tag ${t}`} onClick={() => onChange(tags.filter((x) => x !== t))}>×</button></span>
+          <span key={t} className="pill tag">{t}<button type="button" aria-label={`Remove tag ${t}`} onClick={() => onChange(tags.filter((x) => x !== t))}><Icon name="close" size={12} /></button></span>
         ))}
         <input
           id={id} list={id + '-l'} value={text} placeholder={tags.length ? '' : 'Add a tag, press Enter'} autoComplete="off"

@@ -1,3 +1,4 @@
+import { Icon } from '../../icons/Icon';
 import { useEffect, useRef, useState } from 'react';
 import { useIslands, usePack } from '../../islands/store';
 import { REVIEW } from '../../config';
@@ -67,7 +68,7 @@ export function StudySession({ source, settings, onExit }: Props) {
   return (
     <section className="ss" aria-label="Study session">
       <div className="ss-top">
-        <button type="button" className="btn small" onClick={onExit}>‹ Stop <kbd>Esc</kbd></button>
+        <button type="button" className="btn small" onClick={onExit}><Icon name="chevron-left" /> Stop <kbd>Esc</kbd></button>
         <p className="ss-count" aria-live="polite">
           {s.scheduled
             ? <><span className="c-new">New {rem.new}</span><span className="c-learn">Learning {rem.learning}</span><span className="c-rev">Review {rem.review}</span></>

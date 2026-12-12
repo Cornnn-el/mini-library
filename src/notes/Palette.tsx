@@ -6,10 +6,12 @@ import { fold } from '../tracker/vocab/search';
 import { useEscLayer } from '../tracker/shared/useEscLayer';
 import { ensureNotesIndex, notesSearch, useNotes } from './data';
 import { plainText } from './extract';
-import { highlight, tokenize, type Snippet } from './searchIndex';
+import { Icon, type IconName } from '../icons/Icon';
+import { PageGlyph } from './PageGlyph';
+import { highlight, parseQuery, type Snippet } from './searchIndex';
 
 export interface PaletteAction { id: string; label: string; run: () => void }
-interface Item { key: string; group: 'Recent pages' | 'Pages' | 'Words' | 'Actions'; label: string; sub?: string; marks?: [number, number][]; snippet?: Snippet; islandId?: string; kind: 'page' | 'word' | 'action'; id: string; run: () => void }
+interface Item { key: string; group: 'Recent pages' | 'Pages' | 'Words' | 'Actions'; label: string; glyph?: React.ReactNode; sub?: string; marks?: [number, number][]; snippet?: Snippet; islandId?: string; kind: 'page' | 'word' | 'action'; id: string; run: () => void }
 
 /** Text with highlighted ranges. */
 function Marked({ text, marks }: { text: string; marks?: [number, number][] }) {
@@ -19,6 +21,8 @@ function Marked({ text, marks }: { text: string; marks?: [number, number][] }) {
   out.push(text.slice(at));
   return <>{out}</>;
 }
+
+const ACTION_ICON: Record<string, IconName> = { new: 'plus', notes: 'page', vocab: 'book', review: 'check', progress: 'rule', dark: 'moon', system: 'monitor', export: 'download', island: 'move' };
 
 interface Props {
   actions: PaletteAction[];
@@ -51,25 +55,26 @@ export function Palette({ actions, onClose, onOpenPage, onOpenWord }: Props) {
     if (!ready) return [];
     const scope = all ? undefined : activeIsland;
     const query = q.trim();
-    const qt = tokenize(query).map((t) => t.folded);
+    const pq = parseQuery(query);
+    const qt = pq.tokens;
     const acts: Item[] = actions
-      .filter((a) => !qt.length || qt.every((t) => fold(a.label).includes(t)))
-      .map((a) => ({ key: 'a:' + a.id, group: 'Actions', label: a.label, kind: 'action', id: a.id, run: done(a.run) }));
+      .filter((a) => pq.literal !== undefined ? highlight(a.label, pq).length > 0 : !qt.length || qt.every((t) => fold(a.label).includes(t)))
+      .map((a) => ({ key: 'a:' + a.id, group: 'Actions', label: a.label, glyph: <Icon name={ACTION_ICON[a.id] ?? 'chevron-right'} />, kind: 'action', id: a.id, run: done(a.run) }));
     if (!query) {
       const recent = [...pages].filter(([, p]) => !scope || p.islandId === scope).sort((a, b) => b[1].updatedAt - a[1].updatedAt).slice(0, 7);
       return [
-        ...recent.map(([id, p]): Item => ({ key: 'r:' + id, group: 'Recent pages', label: (p.icon ?? '📄') + ' ' + (p.title.trim() || 'Untitled'), islandId: p.islandId, kind: 'page', id, run: done(() => onOpenPage(id, p.islandId)) })),
+        ...recent.map(([id, p]): Item => ({ key: 'r:' + id, group: 'Recent pages', label: p.title.trim() || 'Untitled', glyph: <PageGlyph icon={p.icon} />, islandId: p.islandId, kind: 'page', id, run: done(() => onOpenPage(id, p.islandId)) })),
         ...acts,
       ];
     }
     const hits = notesSearch(query, { islandId: scope, limit: 60 });
     const pageItems = hits.filter((h) => h.kind === 'page' && pages.has(h.id)).slice(0, 8).map((h): Item => {
-      const p = pages.get(h.id)!; const title = (p.icon ?? '📄') + ' ' + (p.title.trim() || 'Untitled');
-      return { key: 'p:' + h.id, group: 'Pages', label: title, marks: highlight(title, qt), snippet: h.snippet, islandId: h.islandId, kind: 'page', id: h.id, run: done(() => onOpenPage(h.id, h.islandId)) };
+      const p = pages.get(h.id)!; const title = p.title.trim() || 'Untitled';
+      return { key: 'p:' + h.id, group: 'Pages', label: title, glyph: <PageGlyph icon={p.icon} />, marks: highlight(title, pq), snippet: h.snippet, islandId: h.islandId, kind: 'page', id: h.id, run: done(() => onOpenPage(h.id, h.islandId)) };
     });
     const wordItems = hits.filter((h) => h.kind === 'word' && words.has(h.id)).slice(0, 8).map((h): Item => {
       const w = words.get(h.id)!; const label = (w.article ? w.article + ' ' : '') + w.lemma;
-      return { key: 'w:' + h.id, group: 'Words', label, sub: w.meaning, marks: highlight(label, qt), islandId: h.islandId, kind: 'word', id: h.id, run: done(() => onOpenWord(h.id, h.islandId)) };
+      return { key: 'w:' + h.id, group: 'Words', label, glyph: <Icon name="book" />, sub: w.meaning, marks: highlight(label, pq), islandId: h.islandId, kind: 'word', id: h.id, run: done(() => onOpenWord(h.id, h.islandId)) };
     });
     return [...pageItems, ...wordItems, ...acts];
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -98,7 +103,7 @@ export function Palette({ actions, onClose, onOpenPage, onOpenWord }: Props) {
     <div className="pal-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="pal" role="dialog" aria-modal="true" aria-label="Search">
         <div className="pal-top">
-          <input className="pal-in" ref={input} autoFocus role="combobox" aria-expanded="true" aria-controls={uid + 'l'} aria-activedescendant={cur ? uid + cur.key : undefined} aria-autocomplete="list"
+          <Icon name="search" className="pal-search" /><input className="pal-in" ref={input} autoFocus role="combobox" aria-expanded="true" aria-controls={uid + 'l'} aria-activedescendant={cur ? uid + cur.key : undefined} aria-autocomplete="list"
             placeholder="Search pages, words and actions" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} />
           <button type="button" className="btn small" aria-pressed={all} onClick={() => { setAll((v) => !v); input.current?.focus(); }} title="Search this island or every island">{all ? 'All islands' : 'This island'}</button>
         </div>
@@ -112,7 +117,7 @@ export function Palette({ actions, onClose, onOpenPage, onOpenWord }: Props) {
                 <div key={it.key}>
                   {head && <div className="pal-group" role="presentation">{it.group}</div>}
                   <div id={uid + it.key} role="option" aria-selected={i === at} className={'pal-item' + (i === at ? ' on' : '')} onMouseMove={() => setAt(i)} onClick={it.run}>
-                    <span className="pal-label"><Marked text={it.label} marks={it.marks} />{it.sub && <span className="pal-sub"> · {it.sub}</span>}</span>
+                    {it.glyph && <span className="pal-glyph">{it.glyph}</span>}<span className="pal-label"><Marked text={it.label} marks={it.marks} />{it.sub && <span className="pal-sub"> · {it.sub}</span>}</span>
                     {all && it.islandId && <span className="pal-badge">{islandName(it.islandId)}</span>}
                     {it.snippet && <span className="pal-snip"><Marked text={it.snippet.text} marks={it.snippet.marks} /></span>}
                   </div>
@@ -139,17 +144,20 @@ function Preview({ item, q }: { item?: Item; q: string }) {
     else void db.vocab.get(item.id).then((r) => alive && setWord(r));
     return () => { alive = false; };
   }, [item?.key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const qt = tokenize(q).map((t) => t.folded);
+  const pq = parseQuery(q);
   if (page) {
-    const text = plainText(page.content).slice(0, 700);
-    return <div className="pal-prev"><h3>{(page.icon ?? '📄') + ' ' + (page.title.trim() || 'Untitled')}</h3><p><Marked text={text} marks={highlight(text, qt)} />{!text && <i>Empty page</i>}</p></div>;
+    const full = plainText(page.content);
+    const first = highlight(full, pq)[0]?.[0] ?? 0;
+    const text = full.slice(Math.max(0, first - 120), Math.max(0, first - 120) + 700);
+    const title = page.title.trim() || 'Untitled';
+    return <div className="pal-prev"><h3><PageGlyph icon={page.icon} size={18} /> <Marked text={title} marks={highlight(title, pq)} /></h3><p>{first > 120 && '… '}<Marked text={text} marks={highlight(text, pq)} />{!text && <i>Empty page</i>}</p></div>;
   }
   if (word) {
     return (
       <div className="pal-prev">
-        <h3><ArticleBadge article={word.article} /> {word.lemma}{word.reading && <small> {word.reading}</small>}</h3>
-        <p>{word.meaning}</p>
-        {word.examples.slice(0, 2).map((e, i) => <p key={i} className="pal-ex">{e.de}{e.tr && <><br /><span>{e.tr}</span></>}</p>)}
+        <h3><ArticleBadge article={word.article} /> <Marked text={word.lemma} marks={highlight(word.lemma, pq)} />{word.reading && <small> {word.reading}</small>}</h3>
+        <p><Marked text={word.meaning} marks={highlight(word.meaning, pq)} /></p>
+        {word.examples.slice(0, 2).map((e, i) => <p key={i} className="pal-ex"><Marked text={e.de} marks={highlight(e.de, pq)} />{e.tr && <><br /><span><Marked text={e.tr} marks={highlight(e.tr, pq)} /></span></>}</p>)}
         {word.tags.length > 0 && <p className="pal-tags">{word.tags.map((t) => <span key={t} className="pill tag">{t}</span>)}</p>}
       </div>
     );

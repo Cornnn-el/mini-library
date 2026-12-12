@@ -20,6 +20,7 @@ import { useTheme } from '../notes/useTheme';
 import { WordDrawer } from '../notes/WordDrawer';
 import { Editor } from './Editor';
 import { PageHeader } from './PageHeader';
+import { Icon } from '../icons/Icon';
 import { Sidebar } from './Sidebar';
 import { useLibrary } from './useLibrary';
 import './library.css';
@@ -166,7 +167,7 @@ export default function Library() {
             ))}
           </div>
           <IslandButton />
-          <button className="bar-btn" onClick={() => setPaletteOpen(true)} aria-haspopup="dialog" title="Search (Ctrl+K)" aria-label="Search">🔍</button>
+          <button className="bar-btn" onClick={() => setPaletteOpen(true)} aria-haspopup="dialog" title="Search (Ctrl+K)" aria-label="Search"><Icon name="search" /></button>
           <ThemeButton />
           <button className="data-btn" onClick={() => { setDataOpen(true); setNavOpen(false); }} aria-haspopup="dialog"
             title={backup.due ? `Last backup: ${backup.label}. A new backup is due.` : `Last backup: ${backup.label}`}>
