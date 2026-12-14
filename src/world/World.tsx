@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { CAMERA, FP_NEAR, KIT_SCALE, LIGHT } from '../config';
 import { useApp } from '../store/app';
@@ -20,6 +20,7 @@ import { generateTown, type Town } from './town/generate';
 import { useChart } from '../sea/chartFlow';
 import { UNCHARTED_ID } from '../sea/uncharted';
 import { loadKit, type Kit } from './town/kitLoader';
+import { kitLease } from './town/kitRelease';
 import type { KitSetId } from './town/kitSets';
 import { StatsProbe, Sun, TownScene } from './town/TownScene';
 import { validateTown } from './town/validate';
@@ -36,6 +37,13 @@ function buildTown(id: LayoutId): Town {
     if (r.warnings.length) console.warn('[town] layout warnings', r.warnings);
   }
   return town;
+}
+
+/** Lives inside the canvas: frees the kit once the scene that drew it is really gone (see kitRelease.ts). */
+function KitScope({ kit, children }: { kit: Kit; children: ReactNode }) {
+  const lease = useMemo(() => kitLease(kit), [kit]);
+  useEffect(() => { lease.acquire(); return () => lease.release(); }, [lease]);
+  return <>{children}</>;
 }
 
 /** `ep` is the epoch the scene was built for, so a leftover phase can never mark a newer scene as loaded. */
@@ -72,10 +80,6 @@ export function World() {
       });
     return () => { dead = true; setActive(emptyActive()); setPhase({ kind: 'loading' }); };
   }, [scene, epoch, theme.layoutId, theme.kitSet]);
-
-  // Free the kit once its scene is gone (after React has unmounted it).
-  const kitOf = phase.kind === 'town' || phase.kind === 'sea' ? phase.kit : null;
-  useEffect(() => () => kitOf?.dispose(), [kitOf]);
 
   // Tell the fade the new scene is on screen (after React has mounted it).
   useEffect(() => {
@@ -125,14 +129,14 @@ export function World() {
           </>
         )}
         {phase.kind === 'town' && (
-          <>
+          <KitScope kit={phase.kit}>
             <Sun />
             <TownScene town={phase.town} kit={phase.kit} />
             <SpawnCircle />
             <BoardingCircle />
-          </>
+          </KitScope>
         )}
-        {phase.kind === 'sea' && <SeaScene kit={phase.kit} />}
+        {phase.kind === 'sea' && <KitScope kit={phase.kit}><SeaScene kit={phase.kit} /></KitScope>}
         <StatsProbe colliders={active.world.count} lanes={phase.kind === 'town' ? phase.town.lanes.length : 0} />
         <SeaDriver />
         <Player />

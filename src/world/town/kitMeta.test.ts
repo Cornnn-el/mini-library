@@ -18,6 +18,8 @@ describe('kitMeta matches the GLB files', () => {
       for (const i of json.scenes[0].nodes) {
         const n = json.nodes[i], m = KIT[n.name];
         expect(m.role, n.name).toBe(n.extras.role);
+        expect(!!m.walkable, n.name).toBe(!!n.extras.walkable);
+        expect(!!m.facingExempt, n.name).toBe(!!n.extras.facing_exempt);
         if (n.extras.footprint) expect([...m.fp], n.name).toEqual(n.extras.footprint);
         const cols = (n.children ?? []).map((c: number) => json.nodes[c]).filter((c: { name: string }) => /^Collider_\d+$/.test(c.name));
         expect(m.cols.length, n.name).toBe(cols.length);

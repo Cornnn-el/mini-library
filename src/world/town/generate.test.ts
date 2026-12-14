@@ -97,9 +97,11 @@ describe('validator', () => {
     expect(validateTown(t).errors.some((e) => e.startsWith('lane main clear width'))).toBe(true);
   });
   it('fails when two buildings overlap', () => {
-    const t = generateTown(straight({ specials: [
-      { kit: 'house_fachwerk_a', x: 20, z: 0, rotDeg: 0 }, { kit: 'house_fachwerk_b', x: 22, z: 1, rotDeg: 0 },
-    ] }));
+    const t = generateTown(straight({
+      specials: [
+        { kit: 'house_fachwerk_a', x: 20, z: 0, rotDeg: 0 }, { kit: 'house_fachwerk_b', x: 22, z: 1, rotDeg: 0 },
+      ]
+    }));
     expect(validateTown(t).errors.some((e) => e.startsWith('overlap'))).toBe(true);
   });
   it('fails when a target cannot be reached (walled in)', () => {
@@ -119,5 +121,25 @@ describe('validator', () => {
     const hole = generateTown(straight({ spawn: { x: 0, z: 28 }, island: [[-8, -40], [8, -40], [8, 36], [-8, 36]], reserve: [{ x: 0, z: -40, hx: 2, hz: 1 }] }));
     expect(validateTown(hole).errors.some((e) => e.startsWith('leak'))).toBe(true);
     expect(validateTown(t).errors.some((e) => e.startsWith('leak'))).toBe(false);
+  });
+});
+
+describe('seeded rock scale range', () => {
+  const rocks = (range?: [number, number]) => generateTown(straight({
+    scatter: [-20, -10, 10, 20].map((z) => ({ kit: 'rock_a', x: 14 + (z % 3), z, rotDeg: 0, ...(range ? { scale: range } : {}) })),
+  })).placed.filter((p) => p.kit === 'rock_a' && p.tag === 'scatter');
+  it('draws each scaled piece from the range, the same way on every run', () => {
+    const a = rocks([0.4, 1]), b = rocks([0.4, 1]);
+    expect(a).toHaveLength(4);
+    for (const p of a) { expect(p.scale).toBeGreaterThanOrEqual(0.4); expect(p.scale).toBeLessThanOrEqual(1); }
+    expect(a.map((p) => p.scale)).toEqual(b.map((p) => p.scale));
+    expect(new Set(a.map((p) => p.scale)).size).toBeGreaterThan(1);
+  });
+  it('scales the colliders with the piece, and leaves unscaled kits at the town scale', () => {
+    const t = generateTown(straight({ scatter: [{ kit: 'rock_a', x: 14, z: 0, rotDeg: 0, scale: [0.5, 0.5] }] }));
+    const p = t.placed.find((q) => q.kit === 'rock_a' && q.tag === 'scatter')!, c = t.colliders.find((q) => q.placed === p)!;
+    expect(p.scale).toBeCloseTo(0.5, 6);
+    expect(c.obb.hx).toBeCloseTo((KIT.rock_a.cols[0][3] * 0.5) / 2, 6);
+    expect(rocks().every((q) => q.scale === 1)).toBe(true);
   });
 });

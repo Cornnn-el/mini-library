@@ -1,6 +1,6 @@
 import { Color, type Material, type MeshStandardMaterial } from 'three';
 import type { Theme } from '../../themes/themes';
-import { ROOF_VARIANTS, WALL_VARIANTS } from './generate';
+import { ROOF_VARIANTS } from './generate';
 
 export interface MatVars { wall: number; roof: number; library: boolean }
 
@@ -16,7 +16,8 @@ export class MaterialBank {
   private base = new Map<string, Color>();
 
   static key(name: string, v: MatVars): string {
-    if (name === 'wall') return `wall:${v.library ? 'lib' : v.wall % WALL_VARIANTS}`;
+    if (name === 'wall') return `wall:${v.library ? 'lib' : v.wall}`;
+    if (name === 'shutter') return `shutter:${v.roof % ROOF_VARIANTS}`; // green, teal or deep blue, picked per house
     if (name === 'roof') return `roof:${v.library ? 'lib' : v.roof % ROOF_VARIANTS}`;
     return name;
   }
@@ -40,6 +41,7 @@ export class MaterialBank {
       const [name, idx] = key.split(':');
       if (name === 'wall') m.color.setHex(idx === 'lib' ? theme.libraryWall : theme.kitWalls[Number(idx) % theme.kitWalls.length]);
       else if (name === 'roof') m.color.setHex(idx === 'lib' ? theme.libraryRoof : theme.kitRoofs[Number(idx) % theme.kitRoofs.length]);
+      else if (name === 'shutter') { if (theme.shutters) m.color.setHex(theme.shutters[Number(idx) % theme.shutters.length]); else m.color.copy(this.base.get(key)!); }
       else if (name === 'glass_glow') {
         m.emissive.setHex(theme.light.lamp);
         m.emissiveIntensity = theme.glow;

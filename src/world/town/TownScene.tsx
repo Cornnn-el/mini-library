@@ -10,6 +10,7 @@ import type { Town } from './generate';
 import { buildTownMeshes } from './instancing';
 import type { Kit } from './kitLoader';
 import { KIT } from './kitMeta';
+import { KIT_SETS } from './kitSets';
 import { MaterialBank } from './materials';
 import { TownGround } from './TownGround';
 
@@ -43,8 +44,9 @@ export function Sun() {
 /** At most LIGHT.lampLights real lights, handed to whichever lamp posts are nearest the player. */
 function LampLights({ town }: { town: Town }) {
   const { theme } = useWorldTheme();
+  const table = town.layout.kitSet ? KIT_SETS[town.layout.kitSet].table : KIT;
   const lamps = useMemo(
-    () => town.placed.filter((p) => p.kit.startsWith('lamp_post')).map((p) => [p.x, KIT[p.kit].h * p.scale * 0.88, p.z] as const),
+    () => town.placed.filter((p) => p.kit.startsWith('lamp_post')).map((p) => [p.x, p.y + table[p.kit].h * p.scale * 0.88, p.z] as const),
     [town],
   );
   const refs = useRef<(PointLight | null)[]>([]);
@@ -80,8 +82,12 @@ function LampLights({ town }: { town: Town }) {
 /** Reads renderer numbers a few times a second for the debug overlay. */
 export function StatsProbe({ colliders, lanes }: { colliders: number; lanes: number }) {
   const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
   const acc = useRef({ t: 0, n: 0 });
-  if (import.meta.env.DEV) (window as unknown as { __gl: unknown }).__gl = gl; // test hook: renderer.info
+  if (import.meta.env.DEV) { // test hooks: renderer.info and the scene graph
+    (window as unknown as { __gl: unknown }).__gl = gl;
+    (window as unknown as { __scene: unknown }).__scene = scene;
+  }
   useFrame((_, dt) => {
     acc.current.t += dt; acc.current.n++;
     if (acc.current.t < 0.5) return;

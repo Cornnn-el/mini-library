@@ -29,6 +29,8 @@ describe('Asia kitMeta matches the real GLB files', () => {
       for (const i of roots) {
         const n: Node = json.nodes[i], m = KIT_ASIA[n.name], ex = n.extras!;
         expect(m.role, n.name).toBe(ex.role);
+        expect(!!m.walkable, n.name).toBe(!!ex.walkable);
+        expect(!!m.facingExempt, n.name).toBe(!!ex.facing_exempt);
         expect([...m.fp], n.name).toEqual(ex.footprint);
         expect(m.h, n.name).toBeCloseTo(ex.height as number, 3);
         expect(m.attach, n.name).toBe(!!ex.attach);

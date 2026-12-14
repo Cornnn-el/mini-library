@@ -88,6 +88,8 @@ export function laneClearAt(
 
 export function generateTown(layout: TownLayout, scale = 1): Town {
   const k = scale;
+  /** wall palette size; the theme maps the pick onto its own list */
+  const WV = layout.houses?.wallVariants ?? WALL_VARIANTS;
   const meta: KitTable = layout.kitSet ? KIT_SETS[layout.kitSet].table : KIT;
   const width = (kit: string, kk: number) => meta[kit].fp[0] * kk;
   const DETACHED = layout.houses?.detached ?? DETACHED_G, ROW_BASES = layout.houses?.rowBases ?? ROW_BASES_G, WALLS = layout.houses?.fillers ?? WALLS_G;
@@ -133,19 +135,19 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
   const discs = [plaza, ...forecourts];
 
   let nextId = 0;
-  const addPlaced = (kit: string, x: number, z: number, rotY: number, tag: string, y?: number, wallVar = 0, roofVar = 0, stretch = 1): Placed => {
+  const addPlaced = (kit: string, x: number, z: number, rotY: number, tag: string, y?: number, wallVar = 0, roofVar = 0, stretch = 1, mul = 1): Placed => {
     y = y ?? terrain.groundHeight(x, z);
-    const p: Placed = { id: nextId++, kit, x, y, z, rotY, scale: k, tag, wallVar, roofVar };
+    const p: Placed = { id: nextId++, kit, x, y, z, rotY, scale: k * mul, tag, wallVar, roofVar };
     if (stretch !== 1) p.stretch = stretch;
     placed.push(p);
     for (const c of meta[kit].cols) {
-      const obb = makeObb({ cx: c[0] * stretch, cy: c[1], cz: c[2], sx: c[3] * stretch, sy: c[4], sz: c[5] }, { x, y, z, rotY, scale: k });
+      const obb = makeObb({ cx: c[0] * stretch, cy: c[1], cz: c[2], sx: c[3] * stretch, sy: c[4], sz: c[5] }, { x, y, z, rotY, scale: k * mul });
       world.add(obb); colliders.push({ obb, placed: p }); owner.set(obb, p);
     }
     return p;
   };
-  const obbsFor = (kit: string, x: number, z: number, rotY: number, stretch = 1): Obb[] =>
-    meta[kit].cols.map((c) => makeObb({ cx: c[0] * stretch, cy: c[1], cz: c[2], sx: c[3] * stretch, sy: c[4], sz: c[5] }, { x, y: 0, z, rotY, scale: k }));
+  const obbsFor = (kit: string, x: number, z: number, rotY: number, stretch = 1, mul = 1): Obb[] =>
+    meta[kit].cols.map((c) => makeObb({ cx: c[0] * stretch, cy: c[1], cz: c[2], sx: c[3] * stretch, sy: c[4], sz: c[5] }, { x, y: 0, z, rotY, scale: k * mul }));
 
   /** Largest height difference allowed across a footprint (corners and center); houses hide the rest under their stone skirt. */
   interface Check { shore?: boolean; corridor?: boolean; inside?: boolean; ignore?: Set<string>; flatTol?: number; skirt?: number; y?: number }
@@ -200,11 +202,20 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
   const rowRng = mulberry32(layout.seed);
   const propRng = mulberry32(layout.seed + 101);
   const edgeRng = mulberry32(layout.seed + 202);
+  /** only drawn from when a rule asks for a scale range, so towns without one keep their sequences */
+  const scaleRng = mulberry32(layout.seed + 303);
+  const drawScale = (range?: [number, number]) => (range ? range[0] + scaleRng() * (range[1] - range[0]) : 1);
+  /** lowest ground under a footprint: rocks and stacks sit with their foot in the slope, so the low side is buried */
+  const lowestGround = (obbs: Obb[], x: number, z: number) => {
+    let lo = terrain.groundHeight(x, z);
+    for (const o of obbs) for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) lo = Math.min(lo, terrain.groundHeight(o.cx + sx * o.hx * o.cos + sz * o.hz * o.sin, o.cz - sx * o.hx * o.sin + sz * o.hz * o.cos));
+    return lo;
+  };
 
   // ---- 1. specials (authoritative) ----
   const place = (s: SpecialDef, tag = s.tag ?? 'special') => {
-    const p = addPlaced(s.kit, s.x * k, s.z * k, rad(s.rotDeg), tag, levelFor(s.x * k, s.z * k, s.y, s.snap), Math.floor(rowRng() * WALL_VARIANTS), Math.floor(rowRng() * ROOF_VARIANTS));
-    return p;
+    const mul = drawScale(s.scale);
+    return addPlaced(s.kit, s.x * k, s.z * k, rad(s.rotDeg), tag, levelFor(s.x * k, s.z * k, s.y, s.snap), Math.floor(rowRng() * WV), Math.floor(rowRng() * ROOF_VARIANTS), 1, mul);
   };
   let library: Placed | undefined;
   for (const s of layout.specials) { const p = place(s); if (s.tag === 'library') library = p; }
@@ -215,10 +226,11 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
   }
 
   // ---- 3b. retaining walls hold the edges of cliff terraces wherever the ground beside them differs ----
-  const wallKit = (drop: number) => (drop > 1.55 ? 'retaining_wall_tall' : 'retaining_wall_section');
+  const WALL_KITS = layout.houses?.walls ?? { low: 'retaining_wall_section', tall: 'retaining_wall_tall' };
+  const wallKit = (drop: number) => (drop > 1.55 ? WALL_KITS.tall : WALL_KITS.low);
   const addWalls = () => {
     for (const { def } of terrain.terraces) {
-      if (!def.walls || def.edge === 'slope' || !('rect' in def.shape) || !meta.retaining_wall_section) continue;
+      if (!def.walls || def.edge === 'slope' || !('rect' in def.shape) || !meta[WALL_KITS.low]) continue;
       const r = def.shape.rect, rot = rad(r.rotDeg ?? 0), cs = Math.cos(rot), sn = Math.sin(rot);
       // local rect axes: u = (cos, -sin), v = (sin, cos); the four edges with their outward normals
       const edges: [number, number, number, number, number][] = [
@@ -293,8 +305,8 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
             const rotY = mode === 'lane' ? Math.atan2(-side * pt.nx, -side * pt.nz) : Math.atan2(-pt.tz, pt.tx);
             const x = pt.x + pt.nx * lat, z = pt.z + pt.nz * lat;
             if (!isFree(obbsFor(pick.kit, x, z, rotY), chk.skirt === undefined ? chk : { ...chk, y: levelFor(x, z) })) continue;
-            let wv = Math.floor(rowRng() * WALL_VARIANTS);
-            if (wv === prevWall) wv = (wv + 1 + Math.floor(rowRng() * (WALL_VARIANTS - 1))) % WALL_VARIANTS;
+            let wv = Math.floor(rowRng() * WV);
+            if (wv === prevWall) wv = (wv + 1 + Math.floor(rowRng() * (WV - 1))) % WV;
             prevWall = wv;
             done = addPlaced(pick.kit, x, z, rotY, pick.tag, undefined, wv, Math.floor(rowRng() * ROOF_VARIANTS));
             edge = c + w / 2; prevBase = pick.base; first = false;
@@ -333,10 +345,11 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
 
 
   /** Shore rocks may stand in the shallows, but never in the pier gap or on the pier. */
-  const placeRock = (kit: string, x: number, z: number, rot: number) => {
-    const o = obbsFor(kit, x, z, rot);
+  const SHORE = layout.houses?.shoreRocks;
+  const placeRock = (kit: string, x: number, z: number, rot: number, mul = 1) => {
+    const o = obbsFor(kit, x, z, rot, 1, mul);
     if (!terrain.flat && o.some((b) => reserve.some((r) => obbsOverlap(b, r.obb)) || walkable.some((w) => obbsOverlap(b, w.obb)))) return null;
-    return addPlaced(kit, x, z, rot, 'outer', Math.max(terrain.groundHeight(x, z), SEA_LEVEL - 0.15));
+    return addPlaced(kit, x, z, rot, 'outer', Math.max(terrain.groundHeight(x, z), SEA_LEVEL - 0.15), 0, 0, 1, mul);
   };
 
   /**
@@ -375,7 +388,7 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
       const piece = (c: number, stretch: number) => {
         const x = a[0] + tx * c, z = a[1] + tz * c;
         if (!isFree(obbsFor('quay_wall_section', x, z, rotY, stretch), chk)) return;
-        addPlaced('quay_wall_section', x, z, rotY, 'edge', undefined, Math.floor(rowRng() * WALL_VARIANTS), Math.floor(rowRng() * ROOF_VARIANTS), stretch);
+        addPlaced('quay_wall_section', x, z, rotY, 'edge', undefined, Math.floor(rowRng() * WV), Math.floor(rowRng() * ROOF_VARIANTS), stretch);
       };
       for (; Math.abs(s - from) + w <= L + 1e-6; s += dir * w) piece(s + (dir * w) / 2, 1);
       const rest = L - Math.abs(s - from);
@@ -412,10 +425,11 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
     }
     const rock = (s: number, off: number, kit: string) => {
       const x = a[0] + tx * s + nx * off, z = a[1] + tz * s + nz * off, rot = edgeRng() * 6.28;
-      return placeRock(kit, x, z, rot);
+      return placeRock(kit, x, z, rot, drawScale(SHORE?.scale));
     };
-    for (let s = 1.5 * k; s < len; s += (4 + edgeRng() * 5) * k) rock(s, (0.9 + edgeRng() * 0.6) * k, ['rock_a', 'rock_b', 'rock_c'][Math.floor(edgeRng() * 3)]);
-    placeRock('rock_b', a[0], a[1], edgeRng() * 6.28);
+    const rockKits = SHORE?.kits ?? ['rock_a', 'rock_b', 'rock_c'];
+    for (let s = 1.5 * k; s < len; s += (4 + edgeRng() * 5) * k) rock(s, (0.9 + edgeRng() * 0.6) * k, rockKits[Math.floor(edgeRng() * rockKits.length)]);
+    placeRock(SHORE ? rockKits[0] : 'rock_b', a[0], a[1], edgeRng() * 6.28, drawScale(SHORE?.scale));
   }
   function pickBaseEdge(prev: string): string {
     const c = WALLS.filter((w) => w !== prev);
@@ -429,9 +443,10 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
     return false;
   };
   /** Place a prop when it touches nothing and leaves every nearby lane at least MIN_CLEAR wide. */
-  const tryProp = (kit: string, x: number, z: number, rotY: number, tag: string, y?: number, inside = false): Placed | null => {
-    const obbs = obbsFor(kit, x, z, rotY);
-    if (!isFree(obbs, { ignore: new Set(['outer']), inside })) return null;
+  const tryProp = (kit: string, x: number, z: number, rotY: number, tag: string, y?: number, inside = false, scaleRange?: [number, number], offshore = false): Placed | null => {
+    const mul = drawScale(scaleRange), rock = meta[kit].role === 'rock' || (scaleRange !== undefined && meta[kit].cols.length > 0 && meta[kit].h > 3);
+    const obbs = obbsFor(kit, x, z, rotY, 1, mul);
+    if (!isFree(obbs, { ignore: new Set(['outer']), inside, ...(rock ? { flatTol: 99 } : {}), ...(offshore ? { shore: true } : {}) })) return null;
     if (obbs.length) {
       const blocked = blockedFn(obbs);
       for (const l of lanes) {
@@ -443,23 +458,25 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
         }
       }
     }
-    return addPlaced(kit, x, z, rotY, tag, y, Math.floor(propRng() * WALL_VARIANTS), Math.floor(propRng() * ROOF_VARIANTS));
+    if (rock && y === undefined && !terrain.flat) y = Math.max(lowestGround(obbs, x, z) - 0.25 * mul, offshore ? SEA_LEVEL - 0.3 * mul : -Infinity);
+    return addPlaced(kit, x, z, rotY, tag, y, Math.floor(propRng() * WV), Math.floor(propRng() * ROOF_VARIANTS), 1, mul);
   };
 
   // lamp posts along the lanes, alternating sides
+  const LAMP = layout.houses?.lamp ?? 'lamp_post_plain';
   lanes.forEach((l, li) => {
     let side: 1 | -1 = li % 2 ? 1 : -1;
     for (let s = 5 * k; s < l.curve.length - 2 * k; s += layout.lampSpacing * k) {
       const p = pointAt(l.curve, s, scratchPt);
       const lat = side * (l.half - 0.3 * k);
-      tryProp('lamp_post_plain', p.x + p.nx * lat, p.z + p.nz * lat, 0, 'lamp');
+      tryProp(LAMP, p.x + p.nx * lat, p.z + p.nz * lat, 0, 'lamp');
       side = (side * -1) as 1 | -1;
     }
   });
 
   // scatter list from the layout
   for (const s of layout.scatter) {
-    const p = tryProp(s.kit, s.x * k, s.z * k, rad(s.rotDeg), s.tag ?? 'scatter', levelFor(s.x * k, s.z * k, s.y, s.snap), true);
+    const p = tryProp(s.kit, s.x * k, s.z * k, rad(s.rotDeg), s.tag ?? 'scatter', s.y === undefined && s.snap === undefined ? undefined : levelFor(s.x * k, s.z * k, s.y, s.snap), !s.force, s.scale, !!s.force);
     if (!p) skipped.push(`${s.kit}@${s.x},${s.z}`);
   }
 
@@ -501,8 +518,8 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
       for (let s = (r.from ?? 4) * k; s <= Math.min(r.to ?? Infinity, l.curve.length / k - 2) * k; s += r.every * k) {
         const p = pointAt(l.curve, s, scratchPt), reach = l.half + 0.5 * k;
         if (terrain.onStairs(p.x, p.z) || !buildingNear(p.x + p.nx * reach, p.z + p.nz * reach, 0.9 * k) || !buildingNear(p.x - p.nx * reach, p.z - p.nz * reach, 0.9 * k)) continue;
-        const sp = addPlaced('lantern_string', p.x, p.z, Math.atan2(-p.nz, p.nx), 'attach', terrain.groundHeight(p.x, p.z) + STRING_Y * k);
-        sp.stretch = (l.half * 2) / (3 * k);
+        const sp = addPlaced(r.kit ?? 'lantern_string', p.x, p.z, Math.atan2(-p.nz, p.nx), 'attach', terrain.groundHeight(p.x, p.z) + (r.y ?? STRING_Y) * k);
+        sp.stretch = (l.half * 2) / ((r.len ?? 3) * k);
       }
     }
     for (const r of rules.trees ?? []) {
@@ -519,7 +536,7 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
     for (const w of [...placed]) {
       if (w.tag !== 'wall' || !(rules.ivyChance && propRng() < rules.ivyChance)) continue;
       const off = (meta[w.kit].fp[1] / 2 + 0.03) * k;
-      addPlaced('ivy_panel', w.x + Math.sin(w.rotY) * off, w.z + Math.cos(w.rotY) * off, w.rotY, 'attach', w.y + 0.2 * k);
+      addPlaced(rules.wallPanel ?? 'ivy_panel', w.x + Math.sin(w.rotY) * off, w.z + Math.cos(w.rotY) * off, w.rotY, 'attach', w.y + 0.2 * k);
     }
   }
 

@@ -58,7 +58,11 @@ describe('theme to layout and kit set', () => {
   it('maps every theme to its town layout and only the kit files that layout needs', () => {
     expect(themeFor('german')).toMatchObject({ layoutId: 'german', kitSet: 'german' });
     expect(themeFor('japan')).toMatchObject({ layoutId: 'asia', kitSet: 'asia' });
-    expect(themeFor('mediterranean')).toMatchObject({ layoutId: 'german', kitSet: 'german' });
+    expect(themeFor('mediterranean')).toMatchObject({ layoutId: 'med', kitSet: 'med' });
+  });
+  it('the Italian kit set loads shared + props + town + rows and nothing else', async () => {
+    const { KIT_SETS } = await import('../world/town/kitSets');
+    expect(KIT_SETS.med.files).toEqual(['kit_shared.glb', 'kit_med_props.glb', 'kit_med.glb', 'kit_med_rows.glb']);
   });
   it('every layout id has a layout whose own kit set matches the theme', async () => {
     const { LAYOUTS } = await import('../world/layouts');

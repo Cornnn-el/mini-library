@@ -24,7 +24,7 @@ export function TownGround({ town }: { town: Town }) {
     const uniforms = {
       uMask: { value: mask }, uCobble: { value: cobble }, uHerring: { value: herring }, uGrass: { value: grass },
       uMin: { value: new Vector2(m.minX, m.minZ) }, uSize: { value: m.size },
-      uCobbleTint: { value: new Color('#ffffff') }, uRock: { value: new Color('#9f8a6f') }, uGrassTint: { value: new Color('#9bb86e') },
+      uCobbleTint: { value: new Color('#ffffff') }, uPlazaTint: { value: new Color('#ffffff') }, uRock: { value: new Color('#9f8a6f') }, uGrassTint: { value: new Color('#9bb86e') },
     };
     const terrain = !town.terrain.flat;
     const mat = new MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
@@ -39,7 +39,7 @@ varying vec3 vWPos;
 varying vec3 vWN;
 uniform sampler2D uMask, uCobble, uHerring, uGrass;
 uniform vec2 uMin; uniform float uSize;
-uniform vec3 uCobbleTint, uGrassTint, uRock;`)
+uniform vec3 uCobbleTint, uPlazaTint, uGrassTint, uRock;`)
         .replace('#include <map_fragment>', `
 vec2 muv = (vWPos.xz - uMin) / uSize;
 vec4 mk = texture2D(uMask, muv);
@@ -48,7 +48,7 @@ float nz = texture2D(uGrass, vWPos.xz * 0.21).g - 0.5;
 vec3 gr = texture2D(uGrass, vWPos.xz / ${GRASS_TILE.toFixed(1)}).rgb * uGrassTint;
 vec3 cb = texture2D(uCobble, vWPos.xz / ${COBBLE_TILE.toFixed(1)}).rgb * uCobbleTint;
 vec2 hp = mat2(0.7071, -0.7071, 0.7071, 0.7071) * vWPos.xz;
-vec3 hb = texture2D(uHerring, hp / ${HERRING_TILE.toFixed(1)}).rgb * uCobbleTint;
+vec3 hb = texture2D(uHerring, hp / ${HERRING_TILE.toFixed(1)}).rgb * uPlazaTint;
 float road = smoothstep(0.38, 0.62, mk.r + nz * 0.5);
 float plaza = smoothstep(0.38, 0.62, mk.g + nz * 0.4);
 ${terrain ? `float ny = normalize(vWN).y; float roadW = ${ROAD_WEIGHT_GLSL}; road *= roadW; plaza *= roadW;` : ''}
@@ -83,6 +83,7 @@ diffuseColor.rgb *= albedo;`);
 
   useEffect(() => {
     g.uniforms.uCobbleTint.value.set(theme.cobble);
+    g.uniforms.uPlazaTint.value.set(theme.ground.plaza ?? theme.cobble);
     g.uniforms.uCobble.value = theme.ground.road === 'flag' ? g.flag : g.cobble;
     // rock: the theme's cliff color, scaled because the grass tile averages dark
     g.uniforms.uRock.value.set(theme.ground.rock).multiplyScalar(3.3);

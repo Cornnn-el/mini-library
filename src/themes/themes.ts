@@ -6,7 +6,7 @@ export interface Theme {
   id: string;
   name: string;
   /** which town layout this theme builds (layouts are data files in world/layouts) */
-  layoutId: 'german' | 'asia';
+  layoutId: 'german' | 'asia' | 'med';
   /** which kit GLB files that layout needs; only this set is loaded while the island is open */
   kitSet: KitSetId;
   /** height of the island silhouette seen from the sea (m at the peak) */
@@ -30,6 +30,8 @@ export interface Theme {
   /** Kit recoloring by material name: 5 wall colors, 3 roof colors, accents for other named materials. */
   kitWalls: number[];
   kitRoofs: number[];
+  /** shutter colors, picked per house (kits with a `shutter` material only) */
+  shutters?: number[];
   accents: Partial<Record<'door' | 'trim' | 'timber' | 'brick' | 'stone' | 'foliage' | 'cloth' | 'gilt' | 'moss' | 'lantern', number>>;
   /** Water plane and cobble/grass tint of the generated ground. */
   water: number;
@@ -40,7 +42,7 @@ export interface Theme {
   /** emissive strength of the `lantern` material (paper and red lanterns) */
   lanternGlow: number;
   /** Ground look: road material ('cobble' cobbles, 'flag' dark flagstones), cliff rock and moss tints. */
-  ground: { road: 'cobble' | 'flag'; rock: string; moss: string };
+  ground: { road: 'cobble' | 'flag'; rock: string; moss: string; /** tint of the herringbone squares (promenade, piazza, forecourts); the cobble tint when absent */ plaza?: string };
   /** Soft additive light shafts under the canopy (Asia town only). */
   shafts: boolean;
   /** Colors shown on the picker card. */
@@ -76,16 +78,19 @@ export const THEMES: Theme[] = [
     swatch: ['#aebfb4', '#f4e8b8', '#5f8a45', '#c8402a'],
   },
   {
-    id: 'mediterranean', name: 'Bright noon', layoutId: 'german', kitSet: 'german', proxyPeak: 42, proxyStyle: 'mediterranean',
-    sky: ['#4f9be0', '#9fd0f5', '#e4f3ff'], fog: { color: 0xdcecf8, near: 24, far: 78 },
-    light: { hemiSky: 0xcfe8ff, hemiGround: 0xd8c8a8, hemi: 1.2, sun: 0xfff2d8, sunIntensity: 2.8, sunPos: [-6, 30, 8], lamp: 0xffe2a8, lampIntensity: 6 },
+    id: 'mediterranean', name: 'Bright noon', layoutId: 'med', kitSet: 'med', proxyPeak: 42, proxyStyle: 'mediterranean',
+    sky: ['#2f86dc', '#79bdf0', '#dff0fb'], fog: { color: 0xe4f1fa, near: 60, far: 110 },
+    light: { hemiSky: 0xd4e8ff, hemiGround: 0xeed6a8, hemi: 1.35, sun: 0xfff0d0, sunIntensity: 3.2, sunPos: [-14, 26, 10], lamp: 0xffe2a8, lampIntensity: 5 },
     groundTint: '#fff1d6',
-    walls: [0xf4f1ea, 0xe8eef5, 0xffffff, 0xcfe0f0, 0xf1e8d8, 0xdce9f5], roof: 0x3a78b8,
-    libraryWall: 0xffffff, libraryRoof: 0x2b63a8, signColor: '#1f4f8f',
+    walls: [0xf6c9a8, 0xf6e08a, 0xf2b5c4, 0xee9a82, 0xf5ecd2, 0x9ccbe8], roof: 0xc4673f,
+    libraryWall: 0xf8f0dc, libraryRoof: 0xb95a3a, signColor: '#1f4f8f',
     defaultBuildingName: 'Biblioteca',
-    kitWalls: [0xffffff, 0xf4f1ea, 0xe8eef5, 0xf1e8d8, 0xdce9f5], kitRoofs: [0x3a78b8, 0x2b63a8, 0xc4673f], accents: { door: 0x2b63a8, trim: 0xffffff },
-    water: 0x3f9bd0, cobble: '#fff1d6', grass: '#bcb978', glow: 0.2, lanternGlow: 0, ground: { road: 'cobble', rock: '#8c8478', moss: '#8a9560' }, shafts: false,
-    swatch: ['#4f9be0', '#e4f3ff', '#ffffff', '#3a78b8'],
+    // peach, soft yellow, pink, salmon, cream, sky blue, lavender, mint; terracotta roofs; green, teal and deep blue shutters
+    kitWalls: [0xf6c9a8, 0xf6e08a, 0xf2b5c4, 0xee9a82, 0xf5ecd2, 0x9ccbe8, 0xc9b8e6, 0xb4e0c4],
+    kitRoofs: [0xc4673f, 0xb2523a, 0xd07a4c], shutters: [0x3f7d58, 0x2f8a8a, 0x23468f],
+    accents: { trim: 0xf4eee0 },
+    water: 0x2f9bd8, cobble: '#e8aa86', grass: '#a8a864', glow: 0.35, lanternGlow: 0, ground: { road: 'cobble', rock: '#d4bf9a', moss: '#8a9560', plaza: '#fff0d2' }, shafts: false,
+    swatch: ['#2f86dc', '#f6c9a8', '#f6e08a', '#c4673f'],
   },
 ];
 

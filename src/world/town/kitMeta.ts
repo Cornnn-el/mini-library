@@ -1,6 +1,6 @@
 /* Kit contract data (footprints, heights, collider boxes) read from the GLB roots. Checked against the real GLBs in kitMeta.test.ts. */
-export type KitFile = 'shared' | 'german' | 'rows' | 'asia_props' | 'asia' | 'asia_rows';
-export type KitRole = 'house' | 'entrance' | 'prop' | 'pier' | 'boat' | 'landmark';
+export type KitFile = 'shared' | 'german' | 'rows' | 'asia_props' | 'asia' | 'asia_rows' | 'med_props' | 'med' | 'med_rows';
+export type KitRole = 'house' | 'entrance' | 'prop' | 'pier' | 'boat' | 'landmark' | 'rock' | 'plant';
 /** [cx, cy, cz, sx, sy, sz] in root-local meters */
 export type ColliderTuple = readonly [number, number, number, number, number, number];
 export interface KitMeta {
@@ -11,6 +11,10 @@ export interface KitMeta {
    */
   cols: readonly ColliderTuple[]; marker?: readonly [number, number, number];
   walkCols?: number;
+  /** extras.walkable = 1: the player may walk over the top (a bridge deck); its colliders only block from the sides */
+  walkable?: boolean;
+  /** extras.facing_exempt = 1: an open structure that needs no front toward the lane (the lookout pergola) */
+  facingExempt?: boolean;
   /** stone skirt below the root origin (m); the origin sits at the door-sill level */
   skirt?: number;
   stairs?: { rise: number; run: number; width: number; steps: number; stepRise: number; stepTread: number };
@@ -20,8 +24,8 @@ export const KIT_GERMAN: Record<string, KitMeta> = {
   bench_iron: { file: 'shared', role: 'prop', fp: [1.9, 0.6], h: 1.03, attach: false, cols: [[0, 0.475, 0, 1.9, 0.95, 0.6]] },
   bicycle: { file: 'shared', role: 'prop', fp: [0.5, 1.8], h: 0.8, attach: false, cols: [[0, 0.475, 0, 0.5, 0.95, 1.8]] },
   bollard: { file: 'shared', role: 'prop', fp: [0.4, 0.4], h: 0.62, attach: false, cols: [[0, 0.31, 0, 0.3, 0.62, 0.3]] },
-  bridge_flat: { file: 'shared', role: 'prop', fp: [4, 2.4], h: 0.92, attach: false, cols: [[0, 0.37, 1, 4, 0.74, 0.52], [0, 0.37, -1, 4, 0.74, 0.52]] },
-  bush: { file: 'shared', role: 'prop', fp: [1.4, 1.4], h: 0.92, attach: false, cols: [[0, 0.45, 0, 1.3, 0.9, 1.3]] },
+  bridge_flat: { file: 'shared', role: 'prop', fp: [4, 2.4], h: 0.92, attach: false, walkable: true, cols: [[0, 0.37, 1, 4, 0.74, 0.52], [0, 0.37, -1, 4, 0.74, 0.52]] },
+  bush: { file: 'shared', role: 'plant', fp: [1.4, 1.4], h: 0.92, attach: false, cols: [[0, 0.45, 0, 1.3, 0.9, 1.3]] },
   cafe_chair: { file: 'shared', role: 'prop', fp: [0.5, 0.5], h: 0.9, attach: false, cols: [[0, 0.45, 0, 0.5, 0.9, 0.5]] },
   cafe_table: { file: 'shared', role: 'prop', fp: [0.9, 0.9], h: 0.75, attach: false, cols: [[0, 0.39, 0, 0.9, 0.78, 0.9]] },
   cart: { file: 'shared', role: 'prop', fp: [1.2, 2.4], h: 1.02, attach: false, cols: [[0, 0.475, -0.1, 1.3, 0.95, 1.5]] },
@@ -30,7 +34,7 @@ export const KIT_GERMAN: Record<string, KitMeta> = {
   fence_section: { file: 'shared', role: 'prop', fp: [2, 0.15], h: 1.1, attach: false, cols: [[0, 0.55, 0, 2, 1.1, 0.15]] },
   flower_pot: { file: 'shared', role: 'prop', fp: [0.6, 0.6], h: 0.89, attach: false, cols: [[0, 0.3, 0, 0.55, 0.6, 0.55]] },
   fountain: { file: 'shared', role: 'prop', fp: [4, 4], h: 3.03, attach: false, cols: [[0, 0.5, 0, 3.9, 1, 3.9]] },
-  grass_tuft: { file: 'shared', role: 'prop', fp: [0.5, 0.5], h: 0.5, attach: false, cols: [] },
+  grass_tuft: { file: 'shared', role: 'plant', fp: [0.5, 0.5], h: 0.5, attach: false, cols: [] },
   hanging_basket: { file: 'shared', role: 'prop', fp: [0.5, 0.9], h: 0.55, attach: true, cols: [] },
   hedge_section: { file: 'shared', role: 'prop', fp: [2, 0.8], h: 1.1, attach: false, cols: [[0, 0.5, 0, 2, 1, 0.7]] },
   iron_railing_section: { file: 'shared', role: 'prop', fp: [2, 0.15], h: 1.17, attach: false, cols: [[0, 0.525, 0, 2, 1.05, 0.15]] },
@@ -41,9 +45,9 @@ export const KIT_GERMAN: Record<string, KitMeta> = {
   pier_section: { file: 'shared', role: 'pier', fp: [1.6, 2], h: 0.62, attach: false, cols: [] },
   planter_box: { file: 'shared', role: 'prop', fp: [1.3, 0.5], h: 0.79, attach: false, cols: [[0, 0.3, 0, 1.25, 0.6, 0.45]] },
   quay_wall_section: { file: 'shared', role: 'prop', fp: [2, 0.9], h: 0.9, attach: false, cols: [[0, 0.45, 0, 2, 0.9, 0.9]] },
-  rock_a: { file: 'shared', role: 'prop', fp: [1.2, 1.2], h: 0.69, attach: false, cols: [[0, 0.25, 0, 1.1, 0.5, 1]] },
-  rock_b: { file: 'shared', role: 'prop', fp: [1.8, 1.6], h: 0.92, attach: false, cols: [[0, 0.4, 0, 1.8, 0.8, 1.6]] },
-  rock_c: { file: 'shared', role: 'prop', fp: [0.7, 0.7], h: 0.4, attach: false, cols: [[0, 0.15, 0, 0.6, 0.3, 0.55]] },
+  rock_a: { file: 'shared', role: 'rock', fp: [1.2, 1.2], h: 0.69, attach: false, cols: [[0, 0.25, 0, 1.1, 0.5, 1]] },
+  rock_b: { file: 'shared', role: 'rock', fp: [1.8, 1.6], h: 0.92, attach: false, cols: [[0, 0.4, 0, 1.8, 0.8, 1.6]] },
+  rock_c: { file: 'shared', role: 'rock', fp: [0.7, 0.7], h: 0.4, attach: false, cols: [[0, 0.15, 0, 0.6, 0.3, 0.55]] },
   rowboat: { file: 'shared', role: 'boat', fp: [1.1, 2.4], h: 0.54, attach: false, cols: [[0, 0.25, 0, 1.1, 0.5, 2.4]] },
   signpost: { file: 'shared', role: 'prop', fp: [0.5, 0.5], h: 2.82, attach: false, cols: [[0, 1.3, 0, 0.3, 2.6, 0.3]] },
   stone_wall_section: { file: 'shared', role: 'prop', fp: [2, 0.55], h: 1.12, attach: false, cols: [[0, 0.56, 0, 2, 1.12, 0.6]] },

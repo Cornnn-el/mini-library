@@ -9,7 +9,9 @@ export interface SpecialDef {
   y?: number | 'ground';
   /** 'terrace': use the level of the terrace that owns the footprint center instead of the sampled ground. */
   snap?: 'terrace';
-  /** skip collision-free check */ force?: boolean;
+  /** scatter only: may stand outside the island outline, in the shallows (a sea stack) */ force?: boolean;
+  /** seeded scale range [min, max] drawn once per piece (cliff chunks, sea stacks); colliders scale with it */
+  scale?: [number, number];
 }
 export interface BoxDef { x: number; z: number; hx: number; hz: number; rotDeg?: number }
 export type EdgeStyle = 'wall' | 'quay';
@@ -49,11 +51,18 @@ export interface HousePools {
   fillers: string[];
   /** depth (m) of the stone skirt under a house door sill; houses are placed only where the ground under the footprint stays within it */
   skirt?: number;
+  /** terrace retaining walls: the low piece, the tall piece (used where the drop exceeds 1.55 m) and the lamp post kit; the Asia names when absent */
+  walls?: { low: string; tall: string };
+  lamp?: string;
+  /** how many wall colors the seeded picks range over (default 5) */
+  wallVariants?: number;
+  /** rocks along the island shore (default rock_a/b/c at town scale) with an optional seeded scale range */
+  shoreRocks?: { kits: string[]; scale?: [number, number] };
 }
 export interface TownLayout {
   seed: number;
   /** which kit files and contract table this layout is built from (default 'german') */
-  kitSet?: 'german' | 'asia';
+  kitSet?: 'german' | 'asia' | 'med';
   /** house, wall and tree pools; the German kit's when absent */
   houses?: HousePools;
   /** tall trees camera must not sit in (third-person camera height is clamped, see MAX_CAMERA_RISE) */
@@ -91,9 +100,11 @@ export interface LineRules {
   /** utility poles every `spacing` m along a lane, with a wire span between neighbours */
   poles?: { lane: string; spacing: number; side: 1 | -1; from?: number; to?: number }[];
   /** lantern strings across the lane between facing houses */
-  strings?: { lane: string; every: number; from?: number; to?: number }[];
+  strings?: { lane: string; every: number; from?: number; to?: number; kit?: string; len?: number; y?: number }[];
   /** tall plane trees whose canopy covers the lane */
   trees?: { lane: string; every: number; kit: string; from?: number; to?: number }[];
   /** chance that a retaining wall carries an ivy panel */
   ivyChance?: number;
+  /** kit stuck on those retaining walls (default ivy_panel) */
+  wallPanel?: string;
 }

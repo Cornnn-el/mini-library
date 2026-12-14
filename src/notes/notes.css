@@ -154,10 +154,19 @@
     box-decoration-break: clone;
 }
 
+/* middle puts the icon on the x-height midpoint; the nudge splits the gap to the text box center, so both measures stay within 1 px */
 .bn-editor .chip .icon {
-    vertical-align: -0.15em;
+    vertical-align: middle;
+    position: relative;
+    top: -0.06em;
 }
 
+.bn-editor .chip span.page-glyph {
+    position: relative;
+    top: -0.03em;
+}
+
+/* an emoji sits on the baseline already; it only needs a small lift */
 .bn-editor .chip .page-glyph {
     line-height: 1;
 }
