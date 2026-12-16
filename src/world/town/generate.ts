@@ -1,5 +1,5 @@
 import { SEA_LEVEL, SHORE_BAND, TERRAIN_PLACE } from '../../config';
-import type { BoxDef, Disc, LaneDef, SpecialDef, TownLayout } from '../layouts/types';
+import type { BoxDef, Disc, LaneDef, LineRules, SpecialDef, TownLayout } from '../layouts/types';
 import { buildTerrain } from '../terrain/heightmodel';
 import { distOutside } from '../terrain/shapes';
 import type { Terrain } from '../terrain/spec';
@@ -10,6 +10,7 @@ import { KIT_SETS } from './kitSets';
 import { distToObb, makeObb, obbsOverlap, type Obb } from './obb';
 import { mulberry32 } from './rng';
 import { skirtCovers } from '../terrain/skirt';
+import { FRONT, GROUND_TOL, decorBox, frontBoxes, decorConflict, decorRelevant, footBox, groundSamples, isFreeProp, stairKeepOut, wallishKits, type DecorCtx } from './decor';
 
 export interface Placed {
   id: number; kit: string; x: number; y: number; z: number; rotY: number; scale: number; tag: string;
@@ -33,6 +34,8 @@ export interface Town {
   exit: { x: number; z: number; yaw: number };
   /** scatter items that did not fit */
   skipped: string[];
+  /** decor overlap pass (layouts with decorOverlap): placements it rejected or moved along the wall, per kit */
+  decor?: { rejected: Record<string, number>; shifted: Record<string, number> };
 }
 
 export const WALL_VARIANTS = 5;
@@ -94,6 +97,11 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
   const width = (kit: string, kk: number) => meta[kit].fp[0] * kk;
   const DETACHED = layout.houses?.detached ?? DETACHED_G, ROW_BASES = layout.houses?.rowBases ?? ROW_BASES_G, WALLS = layout.houses?.fillers ?? WALLS_G;
   const world = new CollisionWorld(4);
+  const DECOR = !!layout.decorOverlap, MIN_ENDS = layout.houses?.groundMode === 'min-ends';
+  const dctx: DecorCtx = { meta, wallish: wallishKits({ layout }) };
+  const decor: { kit: string; box: Obb }[] = [];
+  const decorStats = { rejected: {} as Record<string, number>, shifted: {} as Record<string, number> };
+  const bump = (m: Record<string, number>, kit: string) => { m[kit] = (m[kit] ?? 0) + 1; };
   const placed: Placed[] = [];
   const colliders: Collider[] = [];
   const owner = new Map<Obb, Placed>();
@@ -137,6 +145,12 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
   let nextId = 0;
   const addPlaced = (kit: string, x: number, z: number, rotY: number, tag: string, y?: number, wallVar = 0, roofVar = 0, stretch = 1, mul = 1): Placed => {
     y = y ?? terrain.groundHeight(x, z);
+    if (MIN_ENDS && dctx.wallish.has(kit)) y = Math.min(y, ...groundSamples(terrain, meta, kit, x, z, rotY, k * mul, stretch)); // lowest of both ends and the middle
+    if (DECOR) {
+      const fr = frontBoxes(meta, kit, x, y, z, rotY, k * mul);
+      if (fr.length) for (const box of fr) decor.push({ kit: FRONT, box });
+      else if (decorRelevant(dctx, kit)) decor.push({ kit, box: decorBox(meta, kit, x, y, z, rotY, k * mul, stretch) });
+    }
     const p: Placed = { id: nextId++, kit, x, y, z, rotY, scale: k * mul, tag, wallVar, roofVar };
     if (stretch !== 1) p.stretch = stretch;
     placed.push(p);
@@ -150,7 +164,12 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
     meta[kit].cols.map((c) => makeObb({ cx: c[0] * stretch, cy: c[1], cz: c[2], sx: c[3] * stretch, sy: c[4], sz: c[5] }, { x, y: 0, z, rotY, scale: k * mul }));
 
   /** Largest height difference allowed across a footprint (corners and center); houses hide the rest under their stone skirt. */
-  interface Check { shore?: boolean; corridor?: boolean; inside?: boolean; ignore?: Set<string>; flatTol?: number; skirt?: number; y?: number }
+  interface Check { ends?: boolean; shore?: boolean; corridor?: boolean; inside?: boolean; ignore?: Set<string>; flatTol?: number; skirt?: number; y?: number }
+  /** the ground under both ends and the middle of a fence or wall box differs by no more than GROUND_TOL */
+  const endsLevel = (o: Obb): boolean => {
+    const a = terrain.groundHeight(o.cx - o.hx * o.cos, o.cz + o.hx * o.sin), b = terrain.groundHeight(o.cx, o.cz), c = terrain.groundHeight(o.cx + o.hx * o.cos, o.cz - o.hx * o.sin);
+    return Math.max(a, b, c) - Math.min(a, b, c) <= GROUND_TOL;
+  };
   const levelOk = (o: Obb, tol: number): boolean => {
     let lo = Infinity, hi = -Infinity;
     const at = (x: number, z: number) => {
@@ -170,6 +189,7 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
   const skirtOk = (o: Obb, y: number, skirt: number): boolean => skirtCovers(terrain, o, y, skirt);
   const isFree = (obbs: Obb[], chk: Check): boolean => {
     for (const o of obbs) {
+      if (chk.ends && !terrain.flat && !chk.shore && !endsLevel(o)) return false;
       if (!terrain.flat && !chk.shore) { // a quay wall stands on the shore line, where the ground drops to the sea: no flatness or sea test
         if (chk.skirt !== undefined && chk.y !== undefined) { if (!skirtOk(o, chk.y, chk.skirt)) return false; }
         else if (!levelOk(o, chk.flatTol ?? TERRAIN_PLACE.prop)) return false;
@@ -257,8 +277,13 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
           const cx2 = px + ox * depth * sgn, cz2 = pz + oz * depth * sgn;
           const rotY = Math.atan2(ox * face, oz * face);
           const y = up || level ? def.y : def.y - meta[kit].h * k;
-          if (!isFree(obbsFor(kit, cx2, cz2, rotY), { ignore: new Set(['edge', 'wall']), flatTol: 20 })) continue; // walls meet at the corners
-          addPlaced(kit, cx2, cz2, rotY, 'wall', y, 0, 0);
+          const put = (qx: number, qz: number, stretch: number) => { // walls meet at the corners
+            if (!isFree(obbsFor(kit, qx, qz, rotY, stretch), { ignore: new Set(['edge', 'wall']), flatTol: 20, ends: MIN_ENDS })) return false;
+            addPlaced(kit, qx, qz, rotY, 'wall', y, 0, 0, stretch);
+            return true;
+          };
+          // where the ends differ by more than GROUND_TOL the piece is split into two half pieces, each tested on its own
+          if (!put(cx2, cz2, 1) && MIN_ENDS) for (const a of [-0.5, 0.5]) put(cx2 + tx * a, cz2 + tz * a, 0.5);
         }
       }
     }
@@ -330,6 +355,7 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
     return { kit: base + '_row', base, tag: 'row' };
   };
   const houseChk: Check = { corridor: true, inside: true, flatTol: TERRAIN_PLACE.building, skirt: layout.houses?.skirt };
+  const fillChk: Check = { ...houseChk, ends: MIN_ENDS };
 
   // plaza ring first so lanes' rows fill in around it
   const ring = buildCurve({ arc: { cx: plaza.x / k, cz: plaza.z / k, r: plaza.r / k, from: 0, to: 360 } }, k);
@@ -341,7 +367,7 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
     const base = pickBase(WALLS, prev);
     return { kit: base, base, tag: 'filler' };
   };
-  for (const l of lanes) for (const side of [1, -1] as const) runChain(l.curve, 0, l.curve.length, side, l.half, fillNext, 'lane', houseChk);
+  for (const l of lanes) for (const side of [1, -1] as const) runChain(l.curve, 0, l.curve.length, side, l.half, fillNext, 'lane', fillChk);
 
 
   /** Shore rocks may stand in the shallows, but never in the pier gap or on the pier. */
@@ -410,7 +436,7 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
     const next = style === 'quay'
       ? () => ({ kit: 'quay_wall_section', base: 'q', tag: 'edge' })
       : (_f: boolean, _r: number, prev: string) => { const base = pickBaseEdge(prev); return { kit: base, base, tag: 'edge' }; };
-    const edgeChk: Check = { corridor: true, ignore: bIgnore, flatTol: TERRAIN_PLACE.wall, shore: style === 'quay' };
+    const edgeChk: Check = { corridor: true, ignore: bIgnore, flatTol: TERRAIN_PLACE.wall, shore: style === 'quay', ends: MIN_ENDS };
     const gaps = style === 'quay' ? quayGaps(a, b) : [];
     if (gaps.length) placeQuay(a, b, gaps, edgeChk); else runChain(curve, 0, curve.length, 1, 0, next, 'edge', edgeChk);
     // outside the wall: rocks and trees so the shore does not look bare
@@ -442,11 +468,21 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
     for (const o of extra) if (o.y0 < 1.8 && x >= o.minX && x <= o.maxX && z >= o.minZ && z <= o.maxZ && distToObb(o, x, z) === 0) return true;
     return false;
   };
+  /** True when a piece at this spot shares no space with an earlier attachable, free prop or landmark (decorOverlap). */
+  const decorFits = (kit: string, x: number, y: number, z: number, rotY: number, scale: number, stretch = 1): boolean => {
+    if (!decorRelevant(dctx, kit)) return true;
+    const box = decorBox(meta, kit, x, y, z, rotY, scale, stretch);
+    for (const d of decor) if (d.box.minX <= box.maxX && box.minX <= d.box.maxX && d.box.minZ <= box.maxZ && box.minZ <= d.box.maxZ && decorConflict(dctx, kit, box, d.kit, d.box)) return false;
+    return true;
+  };
   /** Place a prop when it touches nothing and leaves every nearby lane at least MIN_CLEAR wide. */
-  const tryProp = (kit: string, x: number, z: number, rotY: number, tag: string, y?: number, inside = false, scaleRange?: [number, number], offshore = false): Placed | null => {
+  const keepOut = DECOR ? terrain.stairs.map(stairKeepOut) : [];
+  /** sink: a plant standing on a slope, its foot this many meters into the ground */
+  const tryProp = (kit: string, x: number, z: number, rotY: number, tag: string, y?: number, inside = false, scaleRange?: [number, number], offshore = false, sink?: number): Placed | null => {
     const mul = drawScale(scaleRange), rock = meta[kit].role === 'rock' || (scaleRange !== undefined && meta[kit].cols.length > 0 && meta[kit].h > 3);
     const obbs = obbsFor(kit, x, z, rotY, 1, mul);
-    if (!isFree(obbs, { ignore: new Set(['outer']), inside, ...(rock ? { flatTol: 99 } : {}), ...(offshore ? { shore: true } : {}) })) return null;
+    if (DECOR && isFreeProp(dctx, kit) && meta[kit].cols.length && keepOut.some((o) => obbsOverlap(footBox(meta, kit, x, z, rotY, k * mul), o))) { bump(decorStats.rejected, kit); return null; }
+    if (!isFree(obbs, { ignore: new Set(['outer']), inside, ...(rock || sink !== undefined ? { flatTol: 99 } : {}), ...(offshore ? { shore: true } : {}), ...(MIN_ENDS && dctx.wallish.has(kit) ? { ends: true } : {}) })) return null;
     if (obbs.length) {
       const blocked = blockedFn(obbs);
       for (const l of lanes) {
@@ -459,6 +495,8 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
       }
     }
     if (rock && y === undefined && !terrain.flat) y = Math.max(lowestGround(obbs, x, z) - 0.25 * mul, offshore ? SEA_LEVEL - 0.3 * mul : -Infinity);
+    if (sink !== undefined && y === undefined) y = lowestGround(obbs, x, z) - sink;
+    if (DECOR && !decorFits(kit, x, y ?? terrain.groundHeight(x, z), z, rotY, k * mul)) { bump(decorStats.rejected, kit); return null; }
     return addPlaced(kit, x, z, rotY, tag, y, Math.floor(propRng() * WV), Math.floor(propRng() * ROOF_VARIANTS), 1, mul);
   };
 
@@ -476,7 +514,7 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
 
   // scatter list from the layout
   for (const s of layout.scatter) {
-    const p = tryProp(s.kit, s.x * k, s.z * k, rad(s.rotDeg), s.tag ?? 'scatter', s.y === undefined && s.snap === undefined ? undefined : levelFor(s.x * k, s.z * k, s.y, s.snap), !s.force, s.scale, !!s.force);
+    const p = tryProp(s.kit, s.x * k, s.z * k, rad(s.rotDeg), s.tag ?? 'scatter', s.y === undefined && s.snap === undefined ? undefined : levelFor(s.x * k, s.z * k, s.y, s.snap), !s.force, s.scale, !!s.force, s.sink);
     if (!p) skipped.push(`${s.kit}@${s.x},${s.z}`);
   }
 
@@ -518,8 +556,9 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
       for (let s = (r.from ?? 4) * k; s <= Math.min(r.to ?? Infinity, l.curve.length / k - 2) * k; s += r.every * k) {
         const p = pointAt(l.curve, s, scratchPt), reach = l.half + 0.5 * k;
         if (terrain.onStairs(p.x, p.z) || !buildingNear(p.x + p.nx * reach, p.z + p.nz * reach, 0.9 * k) || !buildingNear(p.x - p.nx * reach, p.z - p.nz * reach, 0.9 * k)) continue;
-        const sp = addPlaced(r.kit ?? 'lantern_string', p.x, p.z, Math.atan2(-p.nz, p.nx), 'attach', terrain.groundHeight(p.x, p.z) + (r.y ?? STRING_Y) * k);
-        sp.stretch = (l.half * 2) / ((r.len ?? 3) * k);
+        const sy = terrain.groundHeight(p.x, p.z) + (r.y ?? STRING_Y) * k, sRot = Math.atan2(-p.nz, p.nx), sStretch = (l.half * 2) / ((r.len ?? 3) * k);
+        if (DECOR && !decorFits(r.kit ?? 'lantern_string', p.x, sy, p.z, sRot, k, sStretch)) { bump(decorStats.rejected, r.kit ?? 'lantern_string'); continue; }
+        addPlaced(r.kit ?? 'lantern_string', p.x, p.z, sRot, 'attach', sy, 0, 0, sStretch);
       }
     }
     for (const r of rules.trees ?? []) {
@@ -533,8 +572,31 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
         }
       }
     }
+    /**
+     * A panel goes flat on the wall face: heading of the wall, 0.02 m off the collider face, base on the ground in front, and only where that ground is level
+     * terrace or lane within the whole span and the wall is tall enough to carry it. A face looking at a slope gets a clump of bushes at half the chance.
+     */
+    const flushPanel = (w: Placed, kit: string, bushes?: LineRules['slopeBushes']) => {
+      const c = meta[w.kit].cols[0], face = (c[2] + c[5] / 2) * w.scale, sn = Math.sin(w.rotY), cs = Math.cos(w.rotY);
+      const front = (lx: number, d: number): [number, number] => [w.x + cs * lx + sn * (face + d), w.z - sn * lx + cs * (face + d)];
+      const pts = [-0.8, 0, 0.8].map((lx) => front(lx, 0.4 * k)), hs = pts.map(([x, z]) => terrain.groundHeight(x, z));
+      const level = pts.every(([x, z]) => { const kd = terrain.kind(x, z); return kd === 'terrace' || kd === 'lane'; }) && Math.max(...hs) - Math.min(...hs) <= 0.1;
+      if (level) {
+        const by = Math.max(Math.min(...hs), w.y); // a base within 0.05 m under the wall foot sits on the foot
+        if (Math.min(...hs) < w.y - 0.05 || by + meta[kit].h * k > w.y + meta[w.kit].h * w.scale + 0.05) return; // the wall is too low to carry it, or hangs above the ground
+        const off = face + 0.02 * k, px = w.x + sn * off, pz = w.z + cs * off;
+        if (DECOR && !decorFits(kit, px, by, pz, w.rotY, k)) { bump(decorStats.rejected, kit); return; }
+        addPlaced(kit, px, pz, w.rotY, 'attach', by);
+        return;
+      }
+      if (!bushes || terrain.kind(pts[1][0], pts[1][1]) !== 'hill' || propRng() >= 0.5) return;
+      const n = Math.round(bushes.clump[0] + propRng() * (bushes.clump[1] - bushes.clump[0]));
+      const [mx, mz] = front(0, 1.6 * k);
+      for (let i = 0; i < n; i++) tryProp(bushes.kits[Math.floor(propRng() * bushes.kits.length)], mx + (propRng() - 0.5) * 1.8 * k, mz + (propRng() - 0.5) * 1.8 * k, propRng() * 6.28, 'slope', undefined, true, undefined, false, 0.1);
+    };
     for (const w of [...placed]) {
       if (w.tag !== 'wall' || !(rules.ivyChance && propRng() < rules.ivyChance)) continue;
+      if (rules.panelMode === 'flush') { flushPanel(w, rules.wallPanel ?? 'ivy_panel', rules.slopeBushes); continue; }
       const off = (meta[w.kit].fp[1] / 2 + 0.03) * k;
       addPlaced(rules.wallPanel ?? 'ivy_panel', w.x + Math.sin(w.rotY) * off, w.z + Math.cos(w.rotY) * off, w.rotY, 'attach', w.y + 0.2 * k);
     }
@@ -576,8 +638,16 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
       if (propRng() > r.chance) continue;
       const lx = rnd(r.x);
       if (Math.abs(lx) * k > w / 2 - 0.25 * k) continue;
-      const [x, z] = world2(lx * k, fz - 0.05 * k);
-      addPlaced(r.kit, x, z, h.rotY, 'attach', h.y + r.y * k);
+      const yy = h.y + r.y * k;
+      // with the decor pass on, the piece stays inside its facade and tries the next spots along the wall when it would run through something
+      const put = (l: number): boolean => {
+        const [x, z] = world2(l * k, fz - 0.05 * k);
+        if (DECOR && (Math.abs(l) + meta[r.kit].fp[0] / 2 > w / (2 * k) - 0.05 || !decorFits(r.kit, x, yy, z, h.rotY, k))) return false;
+        addPlaced(r.kit, x, z, h.rotY, 'attach', yy);
+        return true;
+      };
+      if (put(lx) || !DECOR) continue;
+      if (![0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2].some((d) => put(lx + d) && (bump(decorStats.shifted, r.kit), true))) bump(decorStats.rejected, r.kit);
     }
   }
 
@@ -593,7 +663,7 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
 
   return {
     layout, scale: k, placed, colliders, world, lanes, plaza, forecourts, terrain, island, walkable, reserve,
-    spawn: { x: layout.spawn.x * k, z: layout.spawn.z * k, yaw: Math.PI }, door, exit, skipped,
+    spawn: { x: layout.spawn.x * k, z: layout.spawn.z * k, yaw: Math.PI }, door, exit, skipped, decor: DECOR ? decorStats : undefined,
   };
 }
 

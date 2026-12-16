@@ -6,12 +6,18 @@ import { KIT } from './kitMeta';
 import { KIT_SETS } from './kitSets';
 import { auditTerrain } from '../terrain/audit';
 import { PLAYER_TOP } from './collide';
+import { decorViolations, groundViolations, panelViolations } from './decor';
 
 export interface Report { errors: string[]; warnings: string[]; stats: { colliders: number; reached: number; cells: number; minLaneClear: number } }
 export const MIN_LANE_CLEAR = 2.4;
 
-export function validateTown(t: Town): Report {
+/** The decor rules run for layouts that switch the options on; `opts` forces a rule on or off (the unit test checks a layout the generator did not protect). */
+export interface RuleOpts { decor?: boolean; ground?: boolean; panels?: boolean }
+export function validateTown(t: Town, opts: RuleOpts = {}): Report {
   const errors: string[] = [], warnings: string[] = [];
+  if (opts.decor ?? t.layout.decorOverlap) errors.push(...decorViolations(t));
+  if (opts.ground ?? t.layout.houses?.groundMode === 'min-ends') errors.push(...groundViolations(t));
+  if (opts.panels ?? t.layout.lineRules?.panelMode === 'flush') errors.push(...panelViolations(t, t.layout.lineRules?.wallPanel ?? 'ivy_panel'));
   const k = t.scale;
 
   // 1. buildings never overlap

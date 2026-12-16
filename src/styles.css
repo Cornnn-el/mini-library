@@ -75,7 +75,7 @@ html[data-theme='night'] {
 }
 
 /* The 3D heads-up display keeps the light look in both modes: it sits on the sky, not on paper. */
-html[data-theme='night'] :is(.prompt, .notice, .controls-help, .view-btn, .compass, .cp-arrow, .sea-hint, .isl-world, .travel-loading, .town-loading) {
+html[data-theme='night'] :is(.prompt, .notice, .controls-help, .view-btn, .compass, .cp-arrow, .sea-hint, .isl-world, .travel-loading, .town-loading, .vp) {
   --paper: #f4e9d2;
   --paper-deep: #e9d8b6;
   --sheet: #fbf4e4;

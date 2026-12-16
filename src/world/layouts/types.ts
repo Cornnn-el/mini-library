@@ -12,6 +12,8 @@ export interface SpecialDef {
   /** scatter only: may stand outside the island outline, in the shallows (a sea stack) */ force?: boolean;
   /** seeded scale range [min, max] drawn once per piece (cliff chunks, sea stacks); colliders scale with it */
   scale?: [number, number];
+  /** scatter only: a plant on a slope, set this many meters into the ground and exempt from the flatness test */
+  sink?: number;
 }
 export interface BoxDef { x: number; z: number; hx: number; hz: number; rotDeg?: number }
 export type EdgeStyle = 'wall' | 'quay';
@@ -58,6 +60,11 @@ export interface HousePools {
   wallVariants?: number;
   /** rocks along the island shore (default rock_a/b/c at town scale) with an optional seeded scale range */
   shoreRocks?: { kits: string[]; scale?: [number, number] };
+  /**
+   * 'min-ends': every filler, island-edge and terrace wall piece stands at the lowest of the ground under its two ends and middle (real length
+   * and heading), and a piece whose ends differ by more than 0.25 m is split into shorter ones or moved to the flat side, so none hangs over a drop.
+   */
+  groundMode?: 'min-ends';
 }
 export interface TownLayout {
   seed: number;
@@ -65,6 +72,8 @@ export interface TownLayout {
   kitSet?: 'german' | 'asia' | 'med';
   /** house, wall and tree pools; the German kit's when absent */
   houses?: HousePools;
+  /** the decor overlap pass: attachables and props keep out of each other, out of stair openings and out of the 2.4 m clear strip */
+  decorOverlap?: boolean;
   /** tall trees camera must not sit in (third-person camera height is clamped, see MAX_CAMERA_RISE) */
   canopy?: boolean;
   spawn: { x: number; z: number };
@@ -107,4 +116,10 @@ export interface LineRules {
   ivyChance?: number;
   /** kit stuck on those retaining walls (default ivy_panel) */
   wallPanel?: string;
+  /**
+   * 'flush': the wall panel is mounted only on the vertical face of a retaining wall (0.02 m off the face, base on the local ground, heading along the
+   * wall normal, never in front of a slope or cliff). Walls whose face looks at a slope get a clump of `slopeBushes` instead, at half the panel chance.
+   */
+  panelMode?: 'flush';
+  slopeBushes?: { kits: string[]; clump: [number, number] };
 }

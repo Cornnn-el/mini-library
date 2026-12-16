@@ -20,6 +20,7 @@ export const MED_HOUSES: HousePools = {
   lamp: 'lamp_post_med',
   wallVariants: 8,
   shoreRocks: { kits: ['cliff_chunk_c', 'cliff_chunk_d'], scale: [0.4, 1] },
+  groundMode: 'min-ends',
 };
 
 const LEVEL = [0, 1.8, 3.6, 5.4, 7.2] as const;
@@ -83,6 +84,7 @@ const attachRules: AttachRule[] = [
 export const MED_LAYOUT: TownLayout = {
   seed: 51277,
   kitSet: 'med',
+  decorOverlap: true,
   houses: MED_HOUSES,
   canopy: false,
   spawn: { x: 38, z: 12 },
@@ -105,7 +107,7 @@ export const MED_LAYOUT: TownLayout = {
   scatter: [
     // harbor promenade: bollards, crates, pots, a stall pair with bunting, cafe and parasol, the wall fountain
     { kit: 'bollard', x: 46.1, z: 10.45, rotDeg: 0 }, { kit: 'bollard', x: 46.1, z: 13.55, rotDeg: 0 },
-    { kit: 'fish_crate_stack', x: 43.8, z: 3.4, rotDeg: 10 }, { kit: 'fish_crate_stack', x: 43.5, z: 20.6, rotDeg: 170 }, 
+    { kit: 'fish_crate_stack', x: 43.8, z: 3.4, rotDeg: 10 }, { kit: 'fish_crate_stack', x: 43.5, z: 20.6, rotDeg: 170 },
     { kit: 'flower_pot_big', x: 45.3, z: 3.4, rotDeg: 0 }, { kit: 'flower_pot_big', x: 45.3, z: 20.6, rotDeg: 0 },
     { kit: 'fruit_stand', x: 45, z: 5, rotDeg: 270 }, { kit: 'fruit_stand', x: 45, z: 9, rotDeg: 270 }, { kit: 'bunting_string', x: 45, z: 7, rotDeg: 90, y: 3.3 },
     { kit: 'cafe_table_umbrella', x: 44.6, z: 16.2, rotDeg: 0 }, { kit: 'parasol_big', x: 44.6, z: 19, rotDeg: 0 },
@@ -132,14 +134,13 @@ export const MED_LAYOUT: TownLayout = {
     // the lane arches and the steep cliff behind the library
     { kit: 'bougainvillea_arch', x: 2, z: -29.5, rotDeg: 90 },
     { kit: 'cliff_chunk_a', x: -41, z: -29.5, rotDeg: 10, scale: [0.7, 1] }, { kit: 'cliff_chunk_b', x: -40, z: -22, rotDeg: 70, scale: [0.6, 1] }, { kit: 'cliff_chunk_b', x: -40, z: -37, rotDeg: 250, scale: [0.6, 1] },
-        { kit: 'cliff_chunk_d', x: -44, z: -17, rotDeg: 200, scale: [0.5, 1] }, { kit: 'cliff_chunk_d', x: -44, z: -42, rotDeg: 90, scale: [0.5, 1] },
+    { kit: 'cliff_chunk_d', x: -44, z: -17, rotDeg: 200, scale: [0.5, 1] }, { kit: 'cliff_chunk_d', x: -44, z: -42, rotDeg: 90, scale: [0.5, 1] },
     // sea stacks off the north and south coasts
     { kit: 'sea_stack', x: -20, z: -60, rotDeg: 0, scale: [0.6, 1], force: true }, { kit: 'sea_stack', x: 18, z: -62, rotDeg: 90, scale: [0.6, 1], force: true },
     { kit: 'sea_stack', x: 34, z: -60.5, rotDeg: 200, scale: [0.6, 1], force: true }, { kit: 'sea_stack', x: -30, z: 52, rotDeg: 40, scale: [0.6, 1], force: true },
     { kit: 'sea_stack', x: 20, z: 53, rotDeg: 140, scale: [0.6, 1], force: true },
-    // low plants on the slope below T1
-    { kit: 'agave_cluster', x: 28, z: 26, rotDeg: 0 }, { kit: 'prickly_pear', x: 31, z: 28, rotDeg: 20 }, { kit: 'agave_cluster', x: 34, z: 25, rotDeg: 40 },
-    { kit: 'oleander_bush', x: 27, z: 30, rotDeg: 0 }, { kit: 'prickly_pear', x: 36, z: 29, rotDeg: 70 },
+    // a clump of bushes on the slope below T1 (bougainvillea and oleander only, set 0.1 m into the ground)
+    { kit: 'bougainvillea_bush', x: 28, z: 26, rotDeg: 0, sink: 0.1 }, { kit: 'oleander_bush', x: 30, z: 27.2, rotDeg: 40, sink: 0.1 }, { kit: 'oleander_bush', x: 34.5, z: 27, rotDeg: 70, sink: 0.1 },
   ],
   reserve: GERMAN_LAYOUT.reserve,
   walkable: GERMAN_LAYOUT.walkable,
@@ -159,6 +160,8 @@ export const MED_LAYOUT: TownLayout = {
     trees: [{ lane: 'main', every: 18, kit: 'cypress_tall', from: 9 }],
     ivyChance: 0.45,
     wallPanel: 'bougainvillea_panel',
+    panelMode: 'flush',
+    slopeBushes: { kits: ['bougainvillea_bush', 'oleander_bush'], clump: [2, 3] },
   },
   terrain: MED_TERRAIN,
   waterY: -0.35,
