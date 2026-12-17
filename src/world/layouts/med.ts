@@ -1,3 +1,4 @@
+import { FACADE_SLOTS } from '../town/facadeSlots';
 import type { StairsDef, TerraceDef, TerrainDef } from '../terrain/spec';
 import { GERMAN_LAYOUT } from './german';
 import type { AttachRule, DoorRule, HousePools, LaneDef, SpecialDef, TownLayout } from './types';
@@ -71,13 +72,14 @@ const doorRules: DoorRule[] = [
   { kit: 'amphora_big', chance: 0.25, x: [2.3, 3], out: 0.6, minWidth: 6.5 },
 ];
 const attachRules: AttachRule[] = [
-  { kit: 'balcony_iron_small', chance: 0.5, x: [-2, 2], y: 4.4 },
-  { kit: 'balcony_iron_wide', chance: 0.4, x: 0, y: 4.1, only: 'med_c' },
-  { kit: 'awning_striped', chance: 0.4, x: [-2, 2], y: 3 },
-  { kit: 'awning_white', chance: 0.25, x: [-2, 2], y: 3 },
-  { kit: 'hanging_sign_iron', chance: 0.25, x: [1.6, 2.2], y: 2.9 },
-  { kit: 'wall_lantern_ornate', chance: 0.4, x: [1.3, 2], y: 2.6 },
-  { kit: 'seahorse_plaque', chance: 0.15, x: [-2.2, -1.6], y: 3.4 },
+  // hung at the mounting slots of the house model (FACADE_SLOTS), so they never meet the pergolas and porches of the med houses
+  { kit: 'balcony_iron_wide', chance: 0.3, slot: 'balcony', x: 0, y: 0 },
+  { kit: 'balcony_iron_small', chance: 0.8, slot: 'balcony', x: 0, y: 0 },
+  { kit: 'awning_striped', chance: 0.45, slot: 'awning', x: 0, y: 0 },
+  { kit: 'awning_white', chance: 0.3, slot: 'awning', x: 0, y: 0 },
+  { kit: 'wall_lantern_ornate', chance: 1, slot: 'lantern', x: 0, y: 0 },
+  { kit: 'hanging_sign_iron', chance: 0.9, slot: 'sign', x: 0, y: 0 },
+  { kit: 'seahorse_plaque', chance: 0.8, slot: 'plaque', x: 0, y: 0 },
   { kit: 'shrine_niche', chance: 0.12, x: [-2.6, -2], y: 1.3 },
 ];
 
@@ -85,6 +87,8 @@ export const MED_LAYOUT: TownLayout = {
   seed: 51277,
   kitSet: 'med',
   decorOverlap: true,
+  edgeRule: true,
+  facadeSlots: FACADE_SLOTS,
   houses: MED_HOUSES,
   canopy: false,
   spawn: { x: 38, z: 12 },
@@ -124,7 +128,7 @@ export const MED_LAYOUT: TownLayout = {
     { kit: 'bench_stone', x: 42.5, z: -12.8, rotDeg: 0 }, { kit: 'bench_stone', x: 46.3, z: -7, rotDeg: 270 },
     { kit: 'lamp_post_med', x: 44, z: -7, rotDeg: 0 },
     // lookout facing the sea: parapet along the north edge, bench, a pine
-    ...[7, 9, 11, 13, 15, 17].map((x): SpecialDef => ({ kit: 'parapet_wall_section', x, z: -48.4, rotDeg: 0 })),
+    ...[7, 9, 11, 13, 15, 17].map((x): SpecialDef => ({ kit: 'parapet_wall_section', x, z: -48.4, rotDeg: 0, fit: 'shrink' })),
     { kit: 'bench_stone', x: 7.3, z: -43, rotDeg: 90 }, { kit: 'bench_stone', x: 16.7, z: -44.5, rotDeg: 270 },
     { kit: 'umbrella_pine', x: 7.5, z: -41, rotDeg: 0 }, { kit: 'lamp_post_med', x: 16.4, z: -42, rotDeg: 0 },
     // the hidden lemon garden

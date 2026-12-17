@@ -14,6 +14,8 @@ export interface SpecialDef {
   scale?: [number, number];
   /** scatter only: a plant on a slope, set this many meters into the ground and exempt from the flatness test */
   sink?: number;
+  /** scatter only: 'shrink' retries a skipped wall piece shortened (stretch 0.9 .. 0.4) and slid sideways along its length */
+  fit?: 'shrink';
 }
 export interface BoxDef { x: number; z: number; hx: number; hz: number; rotDeg?: number }
 export type EdgeStyle = 'wall' | 'quay';
@@ -34,9 +36,14 @@ export interface DoorRule {
   minWidth?: number;
 }
 /** Things stuck to the facade (no colliders). */
+export type SlotKind = 'balcony' | 'awning' | 'lantern' | 'sign' | 'plaque';
+/** Per house model and slot kind: [x from the facade centre, y of the kit origin, width of the opening or wall spot]. */
+export type FacadeSlots = Record<string, Partial<Record<SlotKind, readonly (readonly [number, number, number])[]>>>;
 export interface AttachRule {
   kit: string;
   chance: number;
+  /** with `slot` (and a layout `facadeSlots` table) the kit is hung at one of the house model's slots of that kind and x/y are ignored */
+  slot?: SlotKind;
   x: number | [number, number];
   y: number;
   /** only on these house kit names (substring match) */
@@ -74,6 +81,10 @@ export interface TownLayout {
   houses?: HousePools;
   /** the decor overlap pass: attachables and props keep out of each other, out of stair openings and out of the 2.4 m clear strip */
   decorOverlap?: boolean;
+  /** opt-in validator rule: no terrace rim with a drop above 0.6 m may be walkable (see rimWalk.ts) */
+  edgeRule?: boolean;
+  /** mounting slots per house model; attach rules with a `slot` pick from them instead of a random x and a fixed y */
+  facadeSlots?: FacadeSlots;
   /** tall trees camera must not sit in (third-person camera height is clamped, see MAX_CAMERA_RISE) */
   canopy?: boolean;
   spawn: { x: number; z: number };

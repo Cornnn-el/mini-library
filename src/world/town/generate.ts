@@ -478,9 +478,9 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
   /** Place a prop when it touches nothing and leaves every nearby lane at least MIN_CLEAR wide. */
   const keepOut = DECOR ? terrain.stairs.map(stairKeepOut) : [];
   /** sink: a plant standing on a slope, its foot this many meters into the ground */
-  const tryProp = (kit: string, x: number, z: number, rotY: number, tag: string, y?: number, inside = false, scaleRange?: [number, number], offshore = false, sink?: number): Placed | null => {
+  const tryProp = (kit: string, x: number, z: number, rotY: number, tag: string, y?: number, inside = false, scaleRange?: [number, number], offshore = false, sink?: number, stretch = 1): Placed | null => {
     const mul = drawScale(scaleRange), rock = meta[kit].role === 'rock' || (scaleRange !== undefined && meta[kit].cols.length > 0 && meta[kit].h > 3);
-    const obbs = obbsFor(kit, x, z, rotY, 1, mul);
+    const obbs = obbsFor(kit, x, z, rotY, stretch, mul);
     if (DECOR && isFreeProp(dctx, kit) && meta[kit].cols.length && keepOut.some((o) => obbsOverlap(footBox(meta, kit, x, z, rotY, k * mul), o))) { bump(decorStats.rejected, kit); return null; }
     if (!isFree(obbs, { ignore: new Set(['outer']), inside, ...(rock || sink !== undefined ? { flatTol: 99 } : {}), ...(offshore ? { shore: true } : {}), ...(MIN_ENDS && dctx.wallish.has(kit) ? { ends: true } : {}) })) return null;
     if (obbs.length) {
@@ -496,8 +496,8 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
     }
     if (rock && y === undefined && !terrain.flat) y = Math.max(lowestGround(obbs, x, z) - 0.25 * mul, offshore ? SEA_LEVEL - 0.3 * mul : -Infinity);
     if (sink !== undefined && y === undefined) y = lowestGround(obbs, x, z) - sink;
-    if (DECOR && !decorFits(kit, x, y ?? terrain.groundHeight(x, z), z, rotY, k * mul)) { bump(decorStats.rejected, kit); return null; }
-    return addPlaced(kit, x, z, rotY, tag, y, Math.floor(propRng() * WV), Math.floor(propRng() * ROOF_VARIANTS), 1, mul);
+    if (DECOR && !decorFits(kit, x, y ?? terrain.groundHeight(x, z), z, rotY, k * mul, stretch)) { bump(decorStats.rejected, kit); return null; }
+    return addPlaced(kit, x, z, rotY, tag, y, Math.floor(propRng() * WV), Math.floor(propRng() * ROOF_VARIANTS), stretch, mul);
   };
 
   // lamp posts along the lanes, alternating sides
@@ -514,7 +514,17 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
 
   // scatter list from the layout
   for (const s of layout.scatter) {
-    const p = tryProp(s.kit, s.x * k, s.z * k, rad(s.rotDeg), s.tag ?? 'scatter', s.y === undefined && s.snap === undefined ? undefined : levelFor(s.x * k, s.z * k, s.y, s.snap), !s.force, s.scale, !!s.force, s.sink);
+    const at = (x: number, st: number) => tryProp(s.kit, x * k, s.z * k, rad(s.rotDeg), s.tag ?? 'scatter', s.y === undefined && s.snap === undefined ? undefined : levelFor(x * k, s.z * k, s.y, s.snap), !s.force, s.scale, !!s.force, s.sink, st);
+    let p = at(s.x, 1);
+    // fit 'shrink': a wall piece on a rim whose ground drops under one end is shortened and slid inward until both ends stand level
+    if (!p && s.fit === 'shrink') {
+      const c = Math.cos(rad(s.rotDeg)), half = meta[s.kit].fp[0] / 2;
+      for (const st of [0.9, 0.8, 0.7, 0.6, 0.5, 0.4]) {
+        const sh = half * (1 - st);
+        for (const sign of [-1, 1]) { p = at(s.x + sign * sh * c, st); if (p) break; }
+        if (p) break;
+      }
+    }
     if (!p) skipped.push(`${s.kit}@${s.x},${s.z}`);
   }
 
@@ -636,6 +646,19 @@ export function generateTown(layout: TownLayout, scale = 1): Town {
     for (const r of layout.attachRules) {
       if (r.only && !h.kit.includes(r.only)) continue;
       if (propRng() > r.chance) continue;
+      if (r.slot && layout.facadeSlots) { // one of the house model's mounting slots, starting at a random one and trying the others in turn
+        const list = layout.facadeSlots[h.kit]?.[r.slot] ?? [];
+        if (!list.length) continue;
+        const from = Math.floor(propRng() * list.length);
+        const fits = list.some((_, i) => {
+          const [sx, sy] = list[(from + i) % list.length], [x, z] = world2(sx * k, fz - 0.05 * k), y = h.y + sy * k;
+          if (DECOR && (Math.abs(sx) + meta[r.kit].fp[0] / 2 > w / (2 * k) - 0.05 || !decorFits(r.kit, x, y, z, h.rotY, k))) return false;
+          addPlaced(r.kit, x, z, h.rotY, 'attach', y);
+          return true;
+        });
+        if (!fits) bump(decorStats.rejected, r.kit);
+        continue;
+      }
       const lx = rnd(r.x);
       if (Math.abs(lx) * k > w / 2 - 0.25 * k) continue;
       const yy = h.y + r.y * k;
