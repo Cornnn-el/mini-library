@@ -1,10 +1,10 @@
-/* Progress tab: tiles, two SVG charts (one hue), weak words, study log. */
+/* Progress tab: tiles, SVG charts (no chart library), weak words, study log. Categorical colours --cat0..9 are validated for light and Night. */
 .pg {
     flex: 1;
     min-height: 0;
     min-width: 0;
     width: 100%;
-    max-width: 920px;
+    max-width: 1120px;
     margin: 0 auto;
     padding: 8px clamp(12px, 3vw, 32px) 32px;
     overflow-x: hidden;
@@ -265,4 +265,224 @@
     .tile b {
         font-size: 40px;
     }
+}
+
+.pg {
+    --cat0: #27707b;
+    --cat1: #b0442c;
+    --cat2: #c58b2e;
+    --cat3: #6b3f7a;
+    --cat4: #627a2a;
+    --cat5: #3d5a99;
+    --cat6: #c7678a;
+    --cat7: #8a6a4a;
+    --cat8: #5aa3a1;
+    --cat9: #8f8f8f;
+}
+
+html[data-theme='night'] .pg {
+    --cat0: #5cc1cb;
+    --cat1: #e98a72;
+    --cat2: #e0a94a;
+    --cat3: #c9a2d6;
+    --cat4: #9bbf5a;
+    --cat5: #8aa6e6;
+    --cat6: #e58fb0;
+    --cat7: #c9a27a;
+    --cat8: #4a9a98;
+    --cat9: #b0a8b5;
+}
+
+.pg-h {
+    margin: 10px 0 -4px;
+    font: 700 26px var(--font-title);
+}
+
+.pg-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-items: start;
+}
+
+.pg-grid>.span2 {
+    grid-column: 1 / -1;
+}
+
+@media (max-width: 900px) {
+    .pg-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.pg-tiles.small .tile b {
+    font-size: 30px;
+}
+
+.chart-sum {
+    margin: 0;
+    font-size: 15px;
+}
+
+.chart-empty {
+    margin: 6px 0;
+    padding: 18px 8px;
+    text-align: center;
+}
+
+.chart-note {
+    margin: 4px 0 0;
+}
+
+.plot {
+    position: relative;
+    min-width: 0;
+}
+
+.chart .area {
+    fill: var(--teal);
+    opacity: .16;
+    stroke: none;
+}
+
+.chart .line {
+    fill: none;
+    stroke: var(--teal);
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+
+.chart .pt,
+.chart .dot {
+    fill: var(--sheet);
+    stroke: var(--teal);
+    stroke-width: 2;
+}
+
+.chart .pt {
+    pointer-events: none;
+}
+
+/* the wide overlay under it handles the pointer, so hovering a marker still shows the label */
+.chart .pt:focus {
+    fill: var(--teal);
+    outline: none;
+}
+
+.chart .pt:focus-visible {
+    stroke: var(--ink);
+    stroke-width: 3;
+}
+
+.chart .avg {
+    stroke: var(--ink-soft);
+    stroke-width: 1.5;
+    stroke-dasharray: 5 4;
+    fill: none;
+}
+
+.chart .bar.cur {
+    fill: var(--ochre);
+}
+
+.chart .bar.late {
+    fill: var(--brick);
+}
+
+.chart .hit:focus-visible {
+    outline: none;
+    stroke: var(--ink);
+    stroke-width: 2;
+}
+
+.dist {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.dist-row h4 {
+    margin: 0 0 4px;
+    font: 600 16px var(--font-body);
+}
+
+.seg {
+    stroke: var(--sheet);
+    stroke-width: 2;
+}
+
+.seg:hover,
+.seg:focus {
+    opacity: .8;
+    outline: none;
+}
+
+.seg:focus-visible {
+    stroke: var(--ink);
+}
+
+.dist-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 14px;
+}
+
+.dist-legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.hbars {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.hbars li {
+    display: grid;
+    grid-template-columns: minmax(70px, 120px) minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: center;
+    font-size: 14px;
+}
+
+.hbar {
+    display: block;
+    height: 10px;
+    border-radius: 0 5px 5px 0;
+    background: var(--lv0);
+}
+
+.hbar>u {
+    display: block;
+    height: 100%;
+    border-radius: 0 5px 5px 0;
+    background: var(--teal);
+    text-decoration: none;
+}
+
+.pg-tiles.small {
+    grid-template-columns: repeat(auto-fit, minmax(110px, 180px));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+
+    .seg,
+    .chart .pt {
+        transition: opacity .12s;
+    }
+}
+
+.pg-range {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
 }
